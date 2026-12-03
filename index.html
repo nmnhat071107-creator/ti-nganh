@@ -1,0 +1,3975 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AMBULANCE-SIM | Mô Phỏng Điều Phối Xe Cứu Thương Trên Đồ Thị Phẳng</title>
+  <style>
+    /* ==========================================================================
+       1. DESIGN TOKENS & BASE RESET (100% PURE CSS - ZERO EXTERNAL CDN)
+       ========================================================================== */
+    :root {
+      --bg-void: #070b14;
+      --bg-panel: #0d1424;
+      --bg-card: #131c31;
+      --bg-card-hover: #18233d;
+      --bg-input: #090e1a;
+      --border-subtle: #1e293b;
+      --border-strong: #334155;
+      --text-main: #f1f5f9;
+      --text-muted: #94a3b8;
+      --text-dim: #64748b;
+
+      --accent-blue: #3b82f6;
+      --accent-cyan: #06b6d4;
+      --accent-emerald: #10b981;
+      --accent-red: #ef4444;
+      --accent-orange: #f97316;
+      --accent-amber: #f59e0b;
+
+      --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      background-color: var(--bg-void);
+      color: var(--text-main);
+      font-family: var(--font-sans);
+      font-size: 13px;
+      line-height: 1.4;
+      user-select: none;
+    }
+
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: var(--bg-void); }
+    ::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 99px; }
+
+    button, select, input {
+      font-family: inherit;
+      color: inherit;
+    }
+
+    button {
+      cursor: pointer;
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-card);
+      border-radius: 8px;
+      transition: all 0.15s ease;
+    }
+
+    button:hover:not(:disabled) {
+      background: var(--bg-card-hover);
+      border-color: var(--border-strong);
+    }
+
+    button:active:not(:disabled) {
+      transform: scale(0.98);
+    }
+
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .hidden { display: none !important; }
+    .text-emerald { color: #34d399; }
+    .text-red { color: #f87171; }
+    .text-cyan { color: #22d3ee; }
+    .text-amber { color: #fbbf24; }
+    .text-blue { color: #60a5fa; }
+
+    /* ==========================================================================
+       2. TOP HEADER (46px)
+       ========================================================================== */
+    .topbar {
+      height: 46px;
+      width: 100%;
+      background: var(--bg-panel);
+      border-bottom: 1px solid var(--border-subtle);
+      padding: 0 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      z-index: 30;
+    }
+
+    .topbar-left, .topbar-center, .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .brand-box {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding-left: 2px;
+    }
+
+    .brand-icon {
+      width: 28px;
+      height: 28px;
+      border-radius: 7px;
+      background: rgba(239, 68, 68, 0.15);
+      border: 1px solid rgba(239, 68, 68, 0.45);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--accent-red);
+      font-weight: 900;
+      font-size: 16px;
+    }
+
+    .brand-title {
+      font-weight: 800;
+      font-size: 14px;
+      letter-spacing: 0.4px;
+      color: #fff;
+    }
+
+    .kpi-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 8px;
+      border-radius: 7px;
+      background: var(--bg-input);
+      border: 1px solid var(--border-subtle);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      white-space: nowrap;
+    }
+
+    .kpi-pill.emerald {
+      background: rgba(16, 185, 129, 0.12);
+      border-color: rgba(16, 185, 129, 0.35);
+      color: #6ee7b7;
+    }
+
+    .kpi-pill.red {
+      background: rgba(239, 68, 68, 0.12);
+      border-color: rgba(239, 68, 68, 0.35);
+      color: #fca5a5;
+    }
+
+    .kpi-pill.teal {
+      background: rgba(20, 184, 166, 0.14);
+      border-color: rgba(20, 184, 166, 0.4);
+      color: #5eead4;
+    }
+
+    .kpi-pill.warning {
+      background: rgba(245, 158, 11, 0.22);
+      border-color: rgba(245, 158, 11, 0.6);
+      color: #fde68a;
+      font-weight: 700;
+    }
+
+    .btn-header {
+      padding: 5px 10px;
+      font-size: 11.5px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      background: var(--bg-input);
+    }
+
+    .btn-header.active {
+      background: rgba(59, 130, 246, 0.22);
+      border-color: rgba(59, 130, 246, 0.55);
+      color: #93c5fd;
+    }
+
+    .btn-header.fullscreen {
+      background: rgba(6, 182, 212, 0.18);
+      border-color: rgba(6, 182, 212, 0.5);
+      color: #a5f3fc;
+      font-weight: 700;
+    }
+
+    /* ==========================================================================
+       3. WORKSPACE & SIDEBARS
+       ========================================================================== */
+    .workspace {
+      display: flex;
+      width: 100vw;
+      height: calc(100vh - 46px);
+      overflow: hidden;
+      position: relative;
+    }
+
+    .sidebar-left {
+      width: 295px;
+      height: 100%;
+      background: var(--bg-panel);
+      border-right: 1px solid var(--border-subtle);
+      overflow-y: auto;
+      flex-shrink: 0;
+      transition: width 0.18s ease;
+    }
+
+    .sidebar-left.collapsed {
+      width: 0;
+      border-right: none;
+      overflow: hidden;
+    }
+
+    .sidebar-right {
+      width: 315px;
+      height: 100%;
+      background: var(--bg-panel);
+      border-left: 1px solid var(--border-subtle);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      flex-shrink: 0;
+      transition: width 0.18s ease;
+    }
+
+    .sidebar-right.collapsed {
+      width: 0;
+      border-left: none;
+      overflow: hidden;
+    }
+
+    .sidebar-inner {
+      width: 295px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .sidebar-right-inner {
+      width: 315px;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .panel-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: 10px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .panel-card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+    }
+
+    .row-between {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .form-select {
+      background: var(--bg-input);
+      border: 1px solid var(--border-subtle);
+      border-radius: 7px;
+      padding: 5px 8px;
+      font-size: 11.5px;
+      color: var(--text-main);
+      outline: none;
+    }
+
+    .form-select:focus {
+      border-color: var(--accent-cyan);
+    }
+
+    .btn-primary-dispatch {
+      width: 100%;
+      padding: 9px 12px;
+      background: linear-gradient(135deg, #dc2626, #b91c1c);
+      border-color: #ef4444;
+      color: #fff;
+      font-weight: 800;
+      font-size: 12px;
+      letter-spacing: 0.4px;
+      box-shadow: 0 4px 14px rgba(220, 38, 38, 0.35);
+    }
+
+    .btn-primary-dispatch:hover:not(:disabled) {
+      background: linear-gradient(135deg, #ef4444, #dc2626);
+    }
+
+    .btn-emerald {
+      padding: 6px 10px;
+      background: rgba(16, 185, 129, 0.18);
+      border-color: rgba(16, 185, 129, 0.5);
+      color: #6ee7b7;
+      font-weight: 700;
+      font-size: 11px;
+    }
+
+    .btn-emerald:hover:not(:disabled) {
+      background: rgba(16, 185, 129, 0.28);
+    }
+
+    .btn-accent-toggle {
+      width: 100%;
+      padding: 6px 10px;
+      background: rgba(239, 68, 68, 0.16);
+      border-color: rgba(239, 68, 68, 0.45);
+      color: #fecaca;
+      font-weight: 700;
+      font-size: 11px;
+    }
+
+    .btn-accent-toggle.active {
+      background: var(--accent-red);
+      border-color: #fca5a5;
+      color: #fff;
+    }
+
+    .btn-station-toggle {
+      width: 100%;
+      padding: 5px 10px;
+      background: rgba(16, 185, 129, 0.12);
+      border-color: rgba(16, 185, 129, 0.4);
+      color: #a7f3d0;
+      font-weight: 600;
+      font-size: 11px;
+    }
+
+    .btn-station-toggle.active {
+      background: var(--accent-emerald);
+      border-color: #a7f3d0;
+      color: #022c22;
+      font-weight: 800;
+    }
+
+    .list-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--bg-input);
+      border: 1px solid var(--border-subtle);
+      border-radius: 7px;
+      padding: 5px 8px;
+      font-size: 11px;
+    }
+
+    .stepper-btn {
+      width: 22px;
+      height: 22px;
+      padding: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 12px;
+    }
+
+    .speed-group {
+      display: inline-flex;
+      background: var(--bg-input);
+      border: 1px solid var(--border-subtle);
+      border-radius: 7px;
+      padding: 2px;
+      gap: 2px;
+    }
+
+    .speed-btn {
+      padding: 2px 7px;
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      border-radius: 5px;
+    }
+
+    .speed-btn.active {
+      background: var(--accent-blue);
+      color: #fff;
+      font-weight: 700;
+    }
+
+    /* ==========================================================================
+       4. CENTER CANVAS STAGE & FLOATING TOOLBARS
+       ========================================================================== */
+    .map-stage {
+      flex: 1;
+      height: 100%;
+      position: relative;
+      background: var(--bg-void);
+      overflow: hidden;
+    }
+
+    .map-stage.drag-over::after {
+      content: "📂 Thả tệp ảnh nền bản đồ vào đây để nạp";
+      position: absolute;
+      inset: 14px;
+      border: 2px dashed var(--accent-cyan);
+      background: rgba(6, 182, 212, 0.14);
+      border-radius: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 16px;
+      font-weight: 800;
+      color: #a5f3fc;
+      z-index: 50;
+      pointer-events: none;
+    }
+
+    #mapCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    .floating-top-stack {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      right: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      pointer-events: none;
+      z-index: 20;
+    }
+
+    .toolbar-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .toolbar-group {
+      pointer-events: auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 4px;
+      background: rgba(13, 20, 36, 0.94);
+      backdrop-filter: blur(8px);
+      border: 1px solid var(--border-subtle);
+      padding: 4px;
+      border-radius: 10px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+    }
+
+    .toolbar-group.image-bar {
+      border-color: rgba(6, 182, 212, 0.45);
+      background: rgba(9, 18, 34, 0.96);
+    }
+
+    .tool-btn {
+      padding: 5px 9px;
+      font-size: 11px;
+      font-weight: 600;
+      border-radius: 7px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-muted);
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .tool-btn:hover:not(:disabled) {
+      background: rgba(30, 41, 59, 0.85);
+      color: #fff;
+    }
+
+    .tool-btn.active {
+      background: var(--accent-blue);
+      border-color: #60a5fa;
+      color: #fff;
+      box-shadow: 0 2px 10px rgba(59, 130, 246, 0.45);
+    }
+
+    .tool-btn.active-emerald {
+      background: #059669;
+      border-color: #34d399;
+      color: #fff;
+      box-shadow: 0 2px 10px rgba(16, 185, 129, 0.4);
+    }
+
+    .tool-btn.active-red {
+      background: #dc2626;
+      border-color: #f87171;
+      color: #fff;
+      box-shadow: 0 2px 10px rgba(239, 68, 68, 0.4);
+    }
+
+    .tool-btn.active-amber {
+      background: #d97706;
+      border-color: #fbbf24;
+      color: #fff;
+      box-shadow: 0 2px 10px rgba(245, 158, 11, 0.4);
+    }
+
+    .tool-btn kbd {
+      font-family: var(--font-mono);
+      font-size: 9px;
+      padding: 1px 4px;
+      border-radius: 4px;
+      background: rgba(0, 0, 0, 0.35);
+      opacity: 0.9;
+    }
+
+    .coord-input {
+      width: 58px;
+      background: var(--bg-input);
+      border: 1px solid var(--border-strong);
+      border-radius: 6px;
+      padding: 3px 6px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: #fff;
+      outline: none;
+    }
+
+    .coord-input:focus {
+      border-color: var(--accent-cyan);
+    }
+
+    .divider-v {
+      width: 1px;
+      height: 18px;
+      background: var(--border-subtle);
+      margin: 0 2px;
+    }
+
+    .road-btn {
+      padding: 3px 8px;
+      font-size: 10.5px;
+      font-weight: 600;
+      border-radius: 6px;
+      background: var(--bg-input);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-muted);
+    }
+
+    .road-btn.active {
+      background: rgba(6, 182, 212, 0.22);
+      border-color: var(--accent-cyan);
+      color: #a5f3fc;
+    }
+
+    .chk-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11px;
+      color: var(--text-main);
+      cursor: pointer;
+      padding: 2px 6px;
+      border-radius: 6px;
+    }
+
+    .chk-label:hover {
+      background: rgba(30, 41, 59, 0.55);
+    }
+
+    .chk-label input {
+      accent-color: var(--accent-cyan);
+      cursor: pointer;
+    }
+
+    .img-slider-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 10.5px;
+      color: var(--text-muted);
+      padding: 0 4px;
+    }
+
+    .img-slider-wrap input[type="range"] {
+      width: 72px;
+      accent-color: var(--accent-cyan);
+      cursor: pointer;
+    }
+
+    /* Bottom HUDs */
+    .hud-bottom-left {
+      position: absolute;
+      bottom: 10px;
+      left: 10px;
+      background: rgba(13, 20, 36, 0.92);
+      border: 1px solid var(--border-subtle);
+      padding: 5px 10px;
+      border-radius: 9px;
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      pointer-events: none;
+      z-index: 20;
+    }
+
+    .hud-bottom-right {
+      position: absolute;
+      bottom: 10px;
+      right: 10px;
+      background: rgba(13, 20, 36, 0.92);
+      border: 1px solid var(--border-subtle);
+      padding: 4px;
+      border-radius: 9px;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      z-index: 20;
+    }
+
+    .hud-btn {
+      padding: 4px 8px;
+      font-size: 10.5px;
+      font-weight: 600;
+      border-radius: 6px;
+      background: var(--bg-input);
+    }
+
+    .hud-btn.on {
+      background: rgba(59, 130, 246, 0.24);
+      border-color: rgba(59, 130, 246, 0.55);
+      color: #93c5fd;
+    }
+
+    /* Right Drawer Tabs */
+    .drawer-tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 4px;
+      padding: 8px;
+      background: var(--bg-input);
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .tab-btn {
+      padding: 6px 4px;
+      font-size: 11px;
+      font-weight: 700;
+      text-align: center;
+      border-radius: 7px;
+      background: transparent;
+      border-color: transparent;
+      color: var(--text-muted);
+    }
+
+    .tab-btn.active {
+      background: var(--accent-blue);
+      color: #fff;
+    }
+
+    .drawer-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .progress-track {
+      flex: 1;
+      height: 5px;
+      background: #1e293b;
+      border-radius: 99px;
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      border-radius: 99px;
+      transition: width 0.1s linear;
+    }
+
+    pre.json-box {
+      background: var(--bg-input);
+      border: 1px solid var(--border-subtle);
+      border-radius: 8px;
+      padding: 8px;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: #67e8f9;
+      overflow: auto;
+      max-height: 460px;
+      user-select: text;
+      white-space: pre-wrap;
+      word-break: break-all;
+    }
+
+    /* Toast Notification */
+    .toast-stack {
+      position: fixed;
+      bottom: 48px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 60;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      pointer-events: none;
+    }
+
+    .toast-msg {
+      padding: 7px 14px;
+      border-radius: 9px;
+      font-size: 12px;
+      font-weight: 600;
+      background: rgba(13, 20, 36, 0.96);
+      border: 1px solid var(--accent-cyan);
+      color: #e0f2fe;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6);
+      transition: opacity 0.25s ease;
+      text-align: center;
+    }
+
+    .toast-msg.warn {
+      border-color: var(--accent-amber);
+      color: #fef3c7;
+    }
+
+    .toast-msg.ok {
+      border-color: var(--accent-emerald);
+      color: #d1fae5;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Hidden file input for background map image upload -->
+  <input type="file" id="bg-image-input" accept="image/*" class="hidden" />
+
+  <!-- ==================== TOP HEADER (46px) ==================== -->
+  <header class="topbar">
+    <div class="topbar-left">
+      <button id="btn-toggle-left" class="btn-header active" onclick="toggleLeftSidebar()" title="Ẩn/hiện bảng điều khiển bên trái">
+        <span id="left-arrow">◀</span> <span>Điều khiển</span>
+      </button>
+
+      <div class="brand-box">
+        <div class="brand-icon">+</div>
+        <span class="brand-title">AMBULANCE-SIM</span>
+      </div>
+    </div>
+
+    <div class="topbar-center">
+      <div class="kpi-pill">
+        <span class="text-blue">|V|: <b id="kpi-v">0</b></span>
+        <span style="color:#334155">|</span>
+        <span style="color:#a78bfa">|E|: <b id="kpi-e">0</b></span>
+        <span style="color:#334155">|</span>
+        <span class="text-emerald">Trạm: <b id="kpi-st">0</b></span>
+      </div>
+
+      <div class="kpi-pill emerald">
+        Sẵn sàng: <b id="kpi-idle">0</b>/<b id="kpi-total">0</b>
+      </div>
+
+      <div class="kpi-pill red">
+        Đang cứu: <b id="kpi-active">0</b>
+      </div>
+
+      <div class="kpi-pill teal">
+        ↩ Về trạm: <b id="kpi-rtb">0</b>
+      </div>
+
+      <div id="kpi-shortage-badge" class="kpi-pill warning hidden">
+        ⏳ Chờ xe đợt sau: <span id="kpi-shortage-val">0</span> người
+      </div>
+    </div>
+
+    <div class="topbar-right">
+      <button id="btn-fullscreen" class="btn-header fullscreen" onclick="toggleFullscreenMap()" title="Mở rộng bản đồ toàn màn hình">
+        <span>⛶</span> <span id="fullscreen-label">Toàn màn hình</span>
+      </button>
+
+      <button id="btn-toggle-right" class="btn-header" onclick="toggleRightSidebar()" title="Ẩn/hiện bảng phân tích bên phải">
+        <span>📊 Phân tích</span> <span id="right-arrow">◀</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- ==================== MAIN WORKSPACE ==================== -->
+  <div class="workspace">
+
+    <!-- LEFT SIDEBAR: 3 WORKFLOW STEPS -->
+    <aside id="sidebar-left" class="sidebar-left">
+      <div class="sidebar-inner">
+
+        <!-- STEP 1: AMBULANCE STATIONS -->
+        <div class="panel-card">
+          <div class="panel-card-header">
+            <span class="text-emerald">Bước 1 · Trạm Cứu Thương</span>
+          </div>
+
+          <div class="row-between">
+            <span style="font-size:11px; color:var(--text-muted);">Số trạm K:</span>
+            <input id="k-slider" type="range" min="1" max="5" value="2" style="flex:1; accent-color:var(--accent-emerald);" oninput="onKSliderChange(this.value)" />
+            <b id="k-val" style="font-family:var(--font-mono); color:var(--accent-emerald); width:14px; text-align:center;">2</b>
+          </div>
+
+          <button class="btn-emerald" style="width:100%;" onclick="autoPlaceStationsKCenter()">
+            ⚡ Đặt trạm tự động (K-Center Minimax)
+          </button>
+
+          <button id="btn-manual-station" class="btn-station-toggle" onclick="toggleManualStationMode()">
+            🏥 Đặt trạm thủ công (Click lên đỉnh)
+          </button>
+
+          <div id="station-list" style="display:flex; flex-direction:column; gap:5px; max-height:140px; overflow-y:auto;"></div>
+        </div>
+
+        <!-- STEP 2: INJURED POINTS (1 VEHICLE = 1 VICTIM) -->
+        <div class="panel-card">
+          <div class="panel-card-header">
+            <span class="text-red">Bước 2 · Điểm Bị Thương</span>
+            <button style="padding:2px 6px; font-size:10px;" onclick="clearAllIncidents()">Xóa hết</button>
+          </div>
+
+          <button id="btn-pick-accident" class="btn-accent-toggle" onclick="togglePickAccidentMode()">
+            🩹 Chọn điểm bị thương (Click lên đỉnh)
+          </button>
+
+          <div class="row-between">
+            <span style="font-size:11px; color:var(--text-muted);">Số người bị thương (1 xe = 1 người):</span>
+            <div style="display:flex; align-items:center; gap:5px; background:var(--bg-input); border:1px solid var(--border-subtle); border-radius:7px; padding:2px 4px;">
+              <button class="stepper-btn" onclick="changeNeededVehicles(-1)">-</button>
+              <b id="needed-veh-val" style="font-family:var(--font-mono); color:var(--accent-red); width:18px; text-align:center;">2</b>
+              <button class="stepper-btn" onclick="changeNeededVehicles(1)">+</button>
+            </div>
+          </div>
+
+          <div id="incident-list" style="display:flex; flex-direction:column; gap:5px; max-height:135px; overflow-y:auto;"></div>
+        </div>
+
+        <!-- STEP 3: DISPATCH & RETURN TO BASE (RTB) -->
+        <div class="panel-card" style="border-color: rgba(59, 130, 246, 0.4);">
+          <div class="panel-card-header">
+            <span style="color:#fff;">Bước 3 · Điều Phối & Về Trạm</span>
+            <span id="sim-clock" style="font-family:var(--font-mono); font-size:10.5px; color:#22d3ee;">00:00</span>
+          </div>
+
+          <button class="btn-primary-dispatch" onclick="runDispatch()">
+            🚀 Điều phối cứu thương
+          </button>
+
+          <div style="background:var(--bg-input); border:1px solid rgba(16,185,129,0.35); border-radius:8px; padding:8px; display:flex; flex-direction:column; gap:6px;">
+            <label class="chk-label" style="padding:0;">
+              <input id="chk-auto-rtb" type="checkbox" checked />
+              <span>Tự động chạy về trạm sau sơ cứu</span>
+            </label>
+
+            <div>
+              <div style="font-size:10px; color:var(--text-muted); margin-bottom:2px;">Chiến lược hồi trạm:</div>
+              <select id="rtb-strategy" class="form-select" style="width:100%; color:#6ee7b7;">
+                <option value="home">Về trạm gốc (Home Station)</option>
+                <option value="nearest">Về trạm gần nhất (Nearest Station)</option>
+              </select>
+            </div>
+
+            <button class="btn-emerald" style="width:100%;" onclick="recallAllVehiclesToBase()">
+              ↩ Cho tất cả xe về trạm ngay
+            </button>
+          </div>
+
+          <div class="row-between">
+            <span style="font-size:11px; color:var(--text-muted);">Tốc độ:</span>
+            <div class="speed-group">
+              <button class="speed-btn active" id="spd-1" onclick="setSimSpeed(1)">1x</button>
+              <button class="speed-btn" id="spd-2" onclick="setSimSpeed(2)">2x</button>
+              <button class="speed-btn" id="spd-5" onclick="setSimSpeed(5)">5x</button>
+            </div>
+            <button style="padding:4px 9px; font-size:11px; color:var(--text-muted);" onclick="resetSimulation()">
+              ↺ Đặt lại
+            </button>
+          </div>
+        </div>
+
+      </div>
+    </aside>
+
+    <!-- CENTER INTERACTIVE MAP STAGE -->
+    <main class="map-stage" id="mapStage">
+      <canvas id="mapCanvas"></canvas>
+
+      <!-- FLOATING TOOLBARS -->
+      <div class="floating-top-stack">
+        <!-- Row 1: Graph Editing & Point Selection Tools -->
+        <div class="toolbar-row">
+          <div class="toolbar-group">
+            <button class="tool-btn active" data-tool="select" onclick="setTool('select')" title="Bấm chọn 1 đỉnh hoặc kéo vùng chọn nhiều đỉnh">
+              <span>👆</span><span>Chọn / Di chuyển</span><kbd>V</kbd>
+            </button>
+
+            <button class="tool-btn" data-tool="addNode" onclick="setTool('addNode')" title="Click lên bản đồ để chấm tạo điểm mới (hoặc tách ngã ba trên cạnh)">
+              <span>📍</span><span>Thêm điểm</span><kbd>N</kbd>
+            </button>
+
+            <button class="tool-btn" data-tool="setStation" onclick="setTool('setStation')" title="Click vào 1 điểm để đặt hoặc gỡ Trạm cứu thương">
+              <span>🏥</span><span>Chọn điểm Trạm</span><kbd>S</kbd>
+            </button>
+
+            <button class="tool-btn" data-tool="setAccident" onclick="setTool('setAccident')" title="Click vào 1 điểm trên bản đồ để chọn Điểm bị thương">
+              <span>🩹</span><span>Chọn điểm bị thương</span><kbd>A</kbd>
+            </button>
+
+            <button class="tool-btn" data-tool="findPath" onclick="setTool('findPath')" title="Chọn lần lượt 2 điểm A và B để tìm đường ngắn nhất Dijkstra">
+              <span>🧭</span><span>Chọn 2 điểm A→B</span><kbd>P</kbd>
+            </button>
+
+            <button class="tool-btn" data-tool="addEdge" onclick="setTool('addEdge')" title="Click 2 điểm để nối đường">
+              <span>🔗</span><span>Nối đường</span><kbd>E</kbd>
+            </button>
+
+            <button class="tool-btn" data-tool="delete" onclick="setTool('delete')" title="Click lên điểm hoặc cạnh để xóa">
+              <span>🗑️</span><span>Xóa</span><kbd>X</kbd>
+            </button>
+
+            <div class="divider-v"></div>
+
+            <button id="btn-undo" class="tool-btn" onclick="undoGraph()" title="Hoàn tác thao tác trước đó (Ctrl+Z)" disabled>
+              <span>↩</span><span>Hoàn tác</span><kbd>Ctrl+Z</kbd>
+            </button>
+
+            <button class="tool-btn" style="color:#fde68a;" onclick="clearBlankMap()" title="Xóa toàn bộ đỉnh và cạnh">
+              <span>🧹</span><span>Xóa trắng bản đồ</span>
+            </button>
+
+            <button class="tool-btn" style="color:#93c5fd;" onclick="loadSampleMap()" title="Nạp lại dữ liệu mẫu 14 đỉnh, 20 cạnh">
+              <span>🗺️</span><span>Dữ liệu mẫu</span>
+            </button>
+          </div>
+
+          <div class="toolbar-group">
+            <button class="tool-btn" style="color:#67e8f9; font-weight:700;" onclick="triggerUploadBgImage()" title="Tải ảnh nền bản đồ hoặc kéo thả ảnh vào khung">
+              <span>🖼️</span><span>Up ảnh bản đồ</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Row 2: Snapping / Planar Options + Contextual Quick Inspector / Road Type / Path Result -->
+        <div class="toolbar-row">
+          <div class="toolbar-group">
+            <label class="chk-label" title="Bắt dính tọa độ đỉnh theo ô lưới 25px">
+              <input id="chk-snap-grid" type="checkbox" checked />
+              <span>🧲 Bắt lưới 25px</span>
+            </label>
+
+            <label class="chk-label" title="Giữ đỉnh cuối để nối liên tiếp nhiều đoạn">
+              <input id="chk-chain-mode" type="checkbox" checked />
+              <span>⛓️ Nối liên tiếp</span>
+            </label>
+
+            <label class="chk-label" title="Tự động gộp giao điểm và tách cạnh để bảo toàn đồ thị phẳng">
+              <input id="chk-planar-split" type="checkbox" checked />
+              <span>✂️ Tự tách giao điểm</span>
+            </label>
+
+            <!-- Contextual: Road Type Selector (Shown in addEdge or when edges exist) -->
+            <div id="ctx-road-type-group" style="display:inline-flex; align-items:center; gap:4px;">
+              <div class="divider-v"></div>
+              <span style="font-size:10.5px; color:var(--text-muted); font-weight:700;">Cấp đường:</span>
+              <button id="rt-highway" class="road-btn" onclick="setRoadType('highway')">🛣️ Cao tốc (80)</button>
+              <button id="rt-main" class="road-btn active" onclick="setRoadType('main')">🏙️ Chính (50)</button>
+              <button id="rt-local" class="road-btn" onclick="setRoadType('local')">🏘️ Nhánh (30)</button>
+            </div>
+
+            <!-- Contextual: Add Node by Exact Coordinates (Shown in addNode mode) -->
+            <div id="ctx-add-coord-group" class="hidden" style="display:inline-flex; align-items:center; gap:5px;">
+              <div class="divider-v"></div>
+              <span style="font-size:10.5px; color:#67e8f9; font-weight:700;">⌨️ Nhập tọa độ:</span>
+              <span style="font-size:10.5px; color:var(--text-muted);">X</span>
+              <input id="new-node-x" type="number" step="25" value="500" class="coord-input" />
+              <span style="font-size:10.5px; color:var(--text-muted);">Y</span>
+              <input id="new-node-y" type="number" step="25" value="350" class="coord-input" />
+              <button class="road-btn active" onclick="createNodeFromInputs()">+ Tạo điểm</button>
+            </div>
+          </div>
+
+          <!-- Contextual: Selected Vertex Quick Card (1 or multiple selected vertices) -->
+          <div id="selected-node-card" class="toolbar-group hidden" style="border-color: rgba(59, 130, 246, 0.55);">
+            <span id="sel-node-title" style="font-family:var(--font-mono); font-weight:800; color:#60a5fa; padding:0 4px;">V1</span>
+            <div id="sel-single-coords" style="display:inline-flex; align-items:center; gap:4px;">
+              <span style="font-size:10px; color:var(--text-muted);">X:</span>
+              <input id="sel-edit-x" type="number" step="5" class="coord-input" onchange="applySelectedNodeCoords()" />
+              <span style="font-size:10px; color:var(--text-muted);">Y:</span>
+              <input id="sel-edit-y" type="number" step="5" class="coord-input" onchange="applySelectedNodeCoords()" />
+              <span id="sel-node-deg" style="font-family:var(--font-mono); font-size:10px; color:var(--text-muted); padding:0 3px;">deg=0</span>
+              <div class="divider-v"></div>
+              <button class="road-btn" style="color:#34d399; border-color:rgba(16,185,129,0.4);" onclick="quickToggleStationOnSelected()">🏥 Trạm</button>
+              <button class="road-btn" style="color:#fca5a5; border-color:rgba(239,68,68,0.4);" onclick="quickSetAccidentOnSelected()">🩹 Bị thương</button>
+              <button class="road-btn" style="color:#67e8f9; border-color:rgba(6,182,212,0.4);" onclick="quickStartEdgeFromSelected()">🔗 Nối từ đây</button>
+            </div>
+            <button class="road-btn" style="color:#f87171; border-color:rgba(239,68,68,0.4);" onclick="deleteSelectedVertices()">🗑️ Xóa</button>
+            <button class="tool-btn" style="padding:2px 6px;" onclick="clearVertexSelection()" title="Bỏ chọn">✕</button>
+          </div>
+
+          <!-- Contextual: 2-Point Dijkstra Path Card (Shown in findPath mode) -->
+          <div id="find-path-card" class="toolbar-group hidden" style="border-color: rgba(245, 158, 11, 0.6);">
+            <span style="font-size:10.5px; font-weight:800; color:#fbbf24; padding:0 4px;">🧭 Đường đi A→B:</span>
+            <span id="fp-status-text" style="font-family:var(--font-mono); font-size:10.5px; color:#e2e8f0;">Chọn điểm đầu A trên bản đồ...</span>
+            <button class="road-btn" onclick="resetFindPathSelection()">Chọn lại</button>
+          </div>
+        </div>
+
+        <!-- Row 3: Background Image Controls (Shown when an image is loaded) -->
+        <div id="bg-image-toolbar" class="toolbar-row hidden">
+          <div class="toolbar-group image-bar">
+            <span style="font-size:10.5px; font-weight:800; color:#22d3ee; padding:0 4px;">🖼️ Ảnh nền:</span>
+
+            <div class="img-slider-wrap">
+              <span>Độ mờ:</span>
+              <input id="img-opacity-slider" type="range" min="10" max="100" value="55" oninput="onBgOpacityChange(this.value)" />
+              <b id="img-opacity-val" style="font-family:var(--font-mono); color:#fff; width:30px;">55%</b>
+            </div>
+
+            <div class="img-slider-wrap">
+              <span>Tỷ lệ:</span>
+              <input id="img-scale-slider" type="range" min="20" max="300" value="100" oninput="onBgScaleChange(this.value)" />
+              <b id="img-scale-val" style="font-family:var(--font-mono); color:#fff; width:34px;">100%</b>
+            </div>
+
+            <div class="divider-v"></div>
+
+            <button id="btn-img-lock" class="tool-btn" style="color:#fde68a;" onclick="toggleBgImageLock()">
+              🔒 Khóa ảnh
+            </button>
+
+            <button class="tool-btn" onclick="centerBgImage()">
+              🎯 Căn giữa ảnh
+            </button>
+
+            <button class="tool-btn" style="color:#fca5a5;" onclick="clearGraphKeepImage()">
+              🧹 Xóa đường mẫu
+            </button>
+
+            <button class="tool-btn" style="color:#f87171;" onclick="removeBgImage()">
+              ❌ Xóa ảnh
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bottom-Left Hint & Coordinates HUD -->
+      <div class="hud-bottom-left">
+        <span id="hud-hint" style="color:#67e8f9; font-weight:600;">Chế độ: Chọn / Di chuyển (V)</span>
+        <span>|</span>
+        <span id="hud-coords">Tọa độ: (0, 0)</span>
+        <span>|</span>
+        <span id="hud-zoom">Zoom: 100%</span>
+      </div>
+
+      <!-- Bottom-Right View & Zoom Controls -->
+      <div class="hud-bottom-right">
+        <button id="btn-layer-grid" class="hud-btn on" onclick="toggleLayer('grid')">Lưới</button>
+        <button id="btn-layer-labels" class="hud-btn on" onclick="toggleLayer('labels')">Nhãn</button>
+        <button id="btn-layer-weights" class="hud-btn on" onclick="toggleLayer('weights')">Phút</button>
+        <div class="divider-v"></div>
+        <button class="hud-btn" onclick="zoomAtCenter(1.18)" title="Phóng to">+</button>
+        <button class="hud-btn" onclick="zoomAtCenter(0.85)" title="Thu nhỏ">−</button>
+        <button class="hud-btn" style="color:#60a5fa;" onclick="centerAndFitMap()" title="Căn giữa bản đồ">🎯 Căn giữa</button>
+      </div>
+    </main>
+
+    <!-- RIGHT SIDEBAR: FLEET TRACKING, GRAPH THEORY & JSON STATE (Collapsed by default) -->
+    <aside id="sidebar-right" class="sidebar-right collapsed">
+      <div class="sidebar-right-inner">
+        <div class="drawer-tabs">
+          <button id="tab-btn-fleet" class="tab-btn active" onclick="switchRightTab('fleet')">🚑 Theo Dõi Xe</button>
+          <button id="tab-btn-graph" class="tab-btn" onclick="switchRightTab('graph')">📐 Đồ Thị & Euler</button>
+          <button id="tab-btn-json" class="tab-btn" onclick="switchRightTab('json')">{ } JSON</button>
+        </div>
+
+        <!-- TAB 1: FLEET & LOG -->
+        <div id="tab-pane-fleet" class="drawer-body">
+          <div class="panel-card">
+            <div class="panel-card-header">
+              <span>Danh Sách Đội Xe Cứu Thương</span>
+            </div>
+            <div id="fleet-list" style="display:flex; flex-direction:column; gap:6px; max-height:290px; overflow-y:auto;"></div>
+          </div>
+
+          <div class="panel-card" style="flex:1; min-height:150px;">
+            <div class="panel-card-header">
+              <span>Nhật Ký Hoạt Động</span>
+              <button style="padding:1px 6px; font-size:10px;" onclick="clearEventLog()">Xóa</button>
+            </div>
+            <div id="event-log" style="flex:1; overflow-y:auto; font-family:var(--font-mono); font-size:10px; display:flex; flex-direction:column; gap:4px;"></div>
+          </div>
+        </div>
+
+        <!-- TAB 2: GRAPH THEORY & EULER -->
+        <div id="tab-pane-graph" class="drawer-body hidden">
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; font-family:var(--font-mono);">
+            <div class="panel-card" style="padding:7px;">
+              <span style="font-size:9.5px; color:var(--text-muted);">TÍNH PHẲNG</span>
+              <b id="gt-planar" style="font-size:12px; color:#34d399;">✓ Phẳng</b>
+            </div>
+            <div class="panel-card" style="padding:7px;">
+              <span style="font-size:9.5px; color:var(--text-muted);">MIỀN EULER (F)</span>
+              <b id="gt-faces" style="font-size:12px; color:#fbbf24;">F = 1</b>
+            </div>
+            <div class="panel-card" style="padding:7px;">
+              <span style="font-size:9.5px; color:var(--text-muted);">ĐỈNH |V| / CẠNH |E|</span>
+              <b id="gt-ve" style="font-size:12px; color:#60a5fa;">0 / 0</b>
+            </div>
+            <div class="panel-card" style="padding:7px;">
+              <span style="font-size:9.5px; color:var(--text-muted);">LIÊN THÔNG (C)</span>
+              <b id="gt-comp" style="font-size:12px; color:#22d3ee;">C = 1</b>
+            </div>
+          </div>
+
+          <div class="panel-card" style="font-family:var(--font-mono); font-size:10.5px;">
+            <div class="panel-card-header"><span>Công Thức Euler (F = E - V + C + 1)</span></div>
+            <div id="gt-euler-formula" style="color:var(--text-muted); line-height:1.5;"></div>
+          </div>
+
+          <div class="panel-card" style="flex:1;">
+            <div class="panel-card-header"><span>Danh Sách Kề (Adjacency List)</span></div>
+            <div id="gt-adj-list" style="display:flex; flex-direction:column; gap:4px; overflow-y:auto; font-family:var(--font-mono); font-size:10.5px;"></div>
+          </div>
+        </div>
+
+        <!-- TAB 3: JSON STATE -->
+        <div id="tab-pane-json" class="drawer-body hidden">
+          <div class="panel-card" style="flex:1;">
+            <div class="panel-card-header">
+              <span>Trạng Thái JSON Hệ Thống</span>
+              <button style="padding:2px 7px; font-size:10px; color:#67e8f9;" onclick="copyJsonState()">📋 Sao chép</button>
+            </div>
+            <pre id="json-output" class="json-box"></pre>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+  </div>
+
+  <!-- Toast Stack -->
+  <div id="toastStack" class="toast-stack"></div>
+
+  <script>
+    /**
+     * ============================================================================
+     * AMBULANCE-SIM | SELF-CONTAINED PLANAR GRAPH DISPATCH & RTB ENGINE
+     * ============================================================================
+     */
+
+    const ROAD_TYPES = {
+      highway: { id: 'highway', name: 'Cao tốc',     speedKmh: 80, color: '#06b6d4', width: 4.6 },
+      main:    { id: 'main',    name: 'Đường chính', speedKmh: 50, color: '#cbd5e1', width: 3.0 },
+      local:   { id: 'local',   name: 'Đường nhánh', speedKmh: 30, color: '#64748b', width: 1.9 }
+    };
+
+    const PX_PER_KM = 60;
+    const GRID_STEP = 25;
+    const MERGE_RADIUS = 12; // Merge nearby intersections or existing vertices within 12px
+    const ON_SCENE_DURATION_SEC = 2.6;
+    const VEHICLE_CAPACITY = 1; // Strict rule: 1 ambulance carries at most 1 injured person per trip
+
+    // Core Domain State
+    const state = {
+      nodes: [],       // { id, label, x, y, isSplit, glowUntil }
+      edges: [],       // { id, u, v, roadType, distanceKm, timeMin }
+      stations: [],    // { id, nodeId, name, totalVehicles }
+      incidents: [],   // { id, nodeId, totalVictims, rescuedCount }
+      fleet: [],       // { id, code, homeStationId, targetStationId, currentNodeId, pos, status, carryingPatient, targetIncidentId, ... }
+      undoStack: [],
+      nextNodeIdx: 1,
+      nextEdgeIdx: 1,
+      nextStationIdx: 1,
+      nextIncidentIdx: 1,
+      simTimeMin: 0,
+      simSpeed: 1
+    };
+
+    // Camera & Interactive UI State
+    const cam = {
+      x: 0,
+      y: 0,
+      zoom: 1
+    };
+
+    const ui = {
+      leftOpen: true,
+      rightOpen: false, // Default hidden so map > 80% screen width
+      rightTab: 'fleet',
+      tool: 'select',   // 'select' | 'addNode' | 'addEdge' | 'delete' | 'setStation' | 'setAccident' | 'findPath'
+      roadType: 'main',
+      neededVehicles: 2,
+      showGrid: true,
+      showLabels: true,
+      showWeights: true,
+
+      // Selected vertices & Multi-select box
+      selectedNodeIds: new Set(),
+      isBoxSelecting: false,
+      boxStartWorld: { x: 0, y: 0 },
+      boxEndWorld: { x: 0, y: 0 },
+      multiDragAnchorId: null,
+      multiDragLastWorld: { x: 0, y: 0 },
+
+      // 2-Point A->B Dijkstra Inspection State
+      pathStartId: null,
+      pathEndId: null,
+      inspectedPath: null, // { nodeIds, edgeIds, durationMin, distanceKm }
+
+      // Background Image State
+      bgImage: {
+        img: null,
+        x: 100,
+        y: 60,
+        scale: 1,
+        opacity: 0.55,
+        locked: true
+      },
+
+      // Pointer & Dragging
+      isPointerDown: false,
+      downScreen: { x: 0, y: 0 },
+      movedDist: 0,
+      isPanning: false,
+      panStart: { x: 0, y: 0 },
+      isDraggingBgImage: false,
+      bgDragStart: { x: 0, y: 0 },
+      spaceHeld: false,
+
+      draggingNodeId: null,
+      dragUndoSaved: false,
+      edgeStartNodeId: null,
+      hoverNodeId: null,
+      hoverEdgeId: null,
+
+      mouseWorld: { x: 0, y: 0 },
+      snappedWorld: { x: 0, y: 0 },
+
+      animTime: 0,
+      dashOffset: 0
+    };
+
+    // ==================== 1. SAFE DOM HELPERS ====================
+
+    function $(id) {
+      return document.getElementById(id);
+    }
+
+    function setText(id, text) {
+      const el = $(id);
+      if (el) el.textContent = text;
+    }
+
+    // ==================== 2. SIDEBAR & FULLSCREEN LAYOUT ====================
+
+    function syncSidebarLayout() {
+      const leftEl = $('sidebar-left');
+      const rightEl = $('sidebar-right');
+      const btnLeft = $('btn-toggle-left');
+      const btnRight = $('btn-toggle-right');
+      const fullLabel = $('fullscreen-label');
+
+      if (leftEl) leftEl.classList.toggle('collapsed', !ui.leftOpen);
+      if (rightEl) rightEl.classList.toggle('collapsed', !ui.rightOpen);
+      if (btnLeft) btnLeft.classList.toggle('active', ui.leftOpen);
+      if (btnRight) btnRight.classList.toggle('active', ui.rightOpen);
+
+      setText('left-arrow', ui.leftOpen ? '◀' : '▶');
+      setText('right-arrow', ui.rightOpen ? '▶' : '◀');
+
+      const isFull = !ui.leftOpen && !ui.rightOpen;
+      setText('fullscreen-label', isFull ? 'Hiện lại bảng' : 'Toàn màn hình');
+    }
+
+    function toggleLeftSidebar() {
+      ui.leftOpen = !ui.leftOpen;
+      syncSidebarLayout();
+    }
+
+    function toggleRightSidebar() {
+      ui.rightOpen = !ui.rightOpen;
+      syncSidebarLayout();
+      if (ui.rightOpen) refreshRightDrawer();
+    }
+
+    function toggleFullscreenMap() {
+      const isFull = !ui.leftOpen && !ui.rightOpen;
+      if (isFull) {
+        ui.leftOpen = true;
+        ui.rightOpen = false;
+      } else {
+        ui.leftOpen = false;
+        ui.rightOpen = false;
+      }
+      syncSidebarLayout();
+    }
+
+    // ==================== 3. CANVAS, RESIZE OBSERVER & CAMERA ====================
+
+    const canvas = $('mapCanvas');
+    const ctx = canvas ? canvas.getContext('2d') : null;
+    const mapStage = $('mapStage');
+
+    function resizeCanvasToStage() {
+      if (!canvas || !mapStage || !ctx) return;
+      const rect = mapStage.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      const cssW = Math.max(1, rect.width);
+      const cssH = Math.max(1, rect.height);
+      const targetW = Math.floor(cssW * dpr);
+      const targetH = Math.floor(cssH * dpr);
+
+      if (canvas.width !== targetW || canvas.height !== targetH) {
+        canvas.width = targetW;
+        canvas.height = targetH;
+      }
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    if (mapStage && typeof ResizeObserver !== 'undefined') {
+      const ro = new ResizeObserver(() => resizeCanvasToStage());
+      ro.observe(mapStage);
+    }
+    window.addEventListener('resize', resizeCanvasToStage);
+
+    function screenToWorld(screenX, screenY) {
+      return {
+        x: (screenX - cam.x) / cam.zoom,
+        y: (screenY - cam.y) / cam.zoom
+      };
+    }
+
+    function worldToScreen(worldX, worldY) {
+      return {
+        x: worldX * cam.zoom + cam.x,
+        y: worldY * cam.zoom + cam.y
+      };
+    }
+
+    function snapCoord(val) {
+      const chk = $('chk-snap-grid');
+      const enabled = chk ? chk.checked : true;
+      return enabled ? Math.round(val / GRID_STEP) * GRID_STEP : Math.round(val);
+    }
+
+    function zoomAtScreenPoint(factor, sx, sy) {
+      const wx = (sx - cam.x) / cam.zoom;
+      const wy = (sy - cam.y) / cam.zoom;
+      cam.zoom = Math.max(0.35, Math.min(2.6, cam.zoom * factor));
+      cam.x = sx - wx * cam.zoom;
+      cam.y = sy - wy * cam.zoom;
+      setText('hud-zoom', `Zoom: ${Math.round(cam.zoom * 100)}%`);
+    }
+
+    function zoomAtCenter(factor) {
+      if (!mapStage) return;
+      const rect = mapStage.getBoundingClientRect();
+      zoomAtScreenPoint(factor, rect.width / 2, rect.height / 2);
+    }
+
+    function centerAndFitMap() {
+      if (!mapStage) return;
+      const rect = mapStage.getBoundingClientRect();
+      const cssW = rect.width;
+      const cssH = rect.height;
+
+      if (state.nodes.length === 0) {
+        cam.zoom = 1;
+        cam.x = cssW / 2 - 480;
+        cam.y = cssH / 2 - 320;
+        setText('hud-zoom', 'Zoom: 100%');
+        return;
+      }
+
+      let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+      for (const n of state.nodes) {
+        if (n.x < minX) minX = n.x;
+        if (n.y < minY) minY = n.y;
+        if (n.x > maxX) maxX = n.x;
+        if (n.y > maxY) maxY = n.y;
+      }
+
+      const graphW = Math.max(180, maxX - minX);
+      const graphH = Math.max(180, maxY - minY);
+      const padTop = 105;
+      const padBottom = 60;
+      const padSide = 90;
+
+      const zx = (cssW - padSide * 2) / graphW;
+      const zy = (cssH - padTop - padBottom) / graphH;
+      cam.zoom = Math.max(0.4, Math.min(1.4, Math.min(zx, zy)));
+
+      cam.x = (cssW - graphW * cam.zoom) / 2 - minX * cam.zoom;
+      cam.y = padTop + (cssH - padTop - padBottom - graphH * cam.zoom) / 2 - minY * cam.zoom;
+      setText('hud-zoom', `Zoom: ${Math.round(cam.zoom * 100)}%`);
+    }
+
+    // ==================== 4. BACKGROUND MAP IMAGE UPLOAD & CONTROLS ====================
+
+    function triggerUploadBgImage() {
+      const inp = $('bg-image-input');
+      if (inp) inp.click();
+    }
+
+    function loadBgImageFile(file) {
+      if (!file || !file.type.startsWith('image/')) {
+        showToast('Vui lòng chọn tệp hình ảnh hợp lệ (PNG, JPG, WebP)!', 'warn');
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        const img = new Image();
+        img.onload = () => {
+          ui.bgImage.img = img;
+          ui.bgImage.scale = 1;
+          ui.bgImage.opacity = 0.55;
+          ui.bgImage.locked = false; // Unlocked initially so user can align it easily
+          centerBgImage();
+          updateBgImageToolbar();
+          showToast('Đã nạp ảnh nền bản đồ! Kéo ảnh để căn khớp với lưới hoặc bấm Khóa ảnh.', 'ok');
+          appendEventLog(`🖼️ Nạp ảnh nền bản đồ (${img.width}x${img.height}px)`);
+        };
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    const bgInputEl = $('bg-image-input');
+    if (bgInputEl) {
+      bgInputEl.addEventListener('change', (e) => {
+        if (e.target.files && e.target.files[0]) {
+          loadBgImageFile(e.target.files[0]);
+          e.target.value = '';
+        }
+      });
+    }
+
+    // Drag & drop image directly onto mapStage
+    if (mapStage) {
+      mapStage.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        mapStage.classList.add('drag-over');
+      });
+      mapStage.addEventListener('dragleave', () => {
+        mapStage.classList.remove('drag-over');
+      });
+      mapStage.addEventListener('drop', (e) => {
+        e.preventDefault();
+        mapStage.classList.remove('drag-over');
+        if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]) {
+          loadBgImageFile(e.dataTransfer.files[0]);
+        }
+      });
+    }
+
+    function updateBgImageToolbar() {
+      const bar = $('bg-image-toolbar');
+      if (!bar) return;
+      if (!ui.bgImage.img) {
+        bar.classList.add('hidden');
+        return;
+      }
+      bar.classList.remove('hidden');
+      const opPct = Math.round(ui.bgImage.opacity * 100);
+      const scPct = Math.round(ui.bgImage.scale * 100);
+      const opSlider = $('img-opacity-slider');
+      const scSlider = $('img-scale-slider');
+      if (opSlider) opSlider.value = opPct;
+      if (scSlider) scSlider.value = scPct;
+      setText('img-opacity-val', `${opPct}%`);
+      setText('img-scale-val', `${scPct}%`);
+
+      const lockBtn = $('btn-img-lock');
+      if (lockBtn) {
+        lockBtn.textContent = ui.bgImage.locked ? '🔒 Khóa ảnh' : '🔓 Di chuyển ảnh';
+        lockBtn.style.color = ui.bgImage.locked ? '#fde68a' : '#34d399';
+      }
+    }
+
+    function onBgOpacityChange(val) {
+      ui.bgImage.opacity = Math.max(0.1, Math.min(1, Number(val) / 100));
+      setText('img-opacity-val', `${val}%`);
+    }
+
+    function onBgScaleChange(val) {
+      ui.bgImage.scale = Math.max(0.2, Math.min(3, Number(val) / 100));
+      setText('img-scale-val', `${val}%`);
+    }
+
+    function toggleBgImageLock() {
+      ui.bgImage.locked = !ui.bgImage.locked;
+      updateBgImageToolbar();
+      showToast(ui.bgImage.locked ? 'Đã khóa vị trí ảnh nền.' : 'Đã mở khóa ảnh nền — Kéo trên vùng trống để di chuyển ảnh.');
+    }
+
+    function centerBgImage() {
+      if (!ui.bgImage.img || !mapStage) return;
+      const rect = mapStage.getBoundingClientRect();
+      const centerW = screenToWorld(rect.width / 2, rect.height / 2);
+      const w = ui.bgImage.img.width * ui.bgImage.scale;
+      const h = ui.bgImage.img.height * ui.bgImage.scale;
+      ui.bgImage.x = Math.round(centerW.x - w / 2);
+      ui.bgImage.y = Math.round(centerW.y - h / 2);
+    }
+
+    function removeBgImage() {
+      ui.bgImage.img = null;
+      updateBgImageToolbar();
+      showToast('Đã xóa ảnh nền bản đồ.');
+    }
+
+    function clearGraphKeepImage() {
+      saveUndoSnapshot();
+      resetGraphArrays();
+      setTool('addNode');
+      refreshAllUI();
+      showToast('Đã xóa toàn bộ đường mẫu, giữ lại ảnh nền để bạn tự chấm điểm!', 'ok');
+    }
+
+    // ==================== 5. UNDO HISTORY ====================
+
+    function saveUndoSnapshot() {
+      const snap = JSON.stringify({
+        nodes: state.nodes,
+        edges: state.edges,
+        stations: state.stations,
+        incidents: state.incidents,
+        nextNodeIdx: state.nextNodeIdx,
+        nextEdgeIdx: state.nextEdgeIdx,
+        nextStationIdx: state.nextStationIdx,
+        nextIncidentIdx: state.nextIncidentIdx
+      });
+      state.undoStack.push(snap);
+      if (state.undoStack.length > 35) state.undoStack.shift();
+      const btn = $('btn-undo');
+      if (btn) btn.disabled = false;
+    }
+
+    function undoGraph() {
+      if (state.undoStack.length === 0) return;
+      const prev = JSON.parse(state.undoStack.pop());
+      state.nodes = prev.nodes;
+      state.edges = prev.edges;
+      state.stations = prev.stations;
+      state.incidents = prev.incidents || [];
+      state.nextNodeIdx = prev.nextNodeIdx;
+      state.nextEdgeIdx = prev.nextEdgeIdx;
+      state.nextStationIdx = prev.nextStationIdx;
+      state.nextIncidentIdx = prev.nextIncidentIdx || 1;
+
+      ui.edgeStartNodeId = null;
+      const btn = $('btn-undo');
+      if (btn) btn.disabled = state.undoStack.length === 0;
+
+      rebuildFleetFromStations();
+      refreshAllUI();
+      showToast('Đã hoàn tác thao tác trước đó!', 'ok');
+    }
+
+    // ==================== 6. PLANAR GRAPH GEOMETRY & MERGE_RADIUS = 12px ====================
+
+    function dist2D(ax, ay, bx, by) {
+      return Math.hypot(bx - ax, by - ay);
+    }
+
+    function getNode(id) {
+      return state.nodes.find(n => n.id === id) || null;
+    }
+
+    function getStation(id) {
+      return state.stations.find(s => s.id === id) || null;
+    }
+
+    function calcEdgeMetrics(nodeA, nodeB, roadType) {
+      const px = dist2D(nodeA.x, nodeA.y, nodeB.x, nodeB.y);
+      const distanceKm = Math.max(0.2, +(px / PX_PER_KM).toFixed(2));
+      const speed = (ROAD_TYPES[roadType] || ROAD_TYPES.main).speedKmh;
+      const timeMin = +((distanceKm / speed) * 60).toFixed(2);
+      return { distanceKm, timeMin };
+    }
+
+    function projectPointOnSegment(px, py, ax, ay, bx, by) {
+      const l2 = (bx - ax) ** 2 + (by - ay) ** 2;
+      if (l2 === 0) return { x: ax, y: ay, t: 0, dist: dist2D(px, py, ax, ay) };
+      let t = ((px - ax) * (bx - ax) + (py - ay) * (by - ay)) / l2;
+      t = Math.max(0, Math.min(1, t));
+      const x = ax + t * (bx - ax);
+      const y = ay + t * (by - ay);
+      return { x, y, t, dist: dist2D(px, py, x, y) };
+    }
+
+    function segmentIntersection(A, B, C, D) {
+      const denom = (B.x - A.x) * (D.y - C.y) - (B.y - A.y) * (D.x - C.x);
+      if (Math.abs(denom) < 1e-7) return null;
+
+      const t = ((C.x - A.x) * (D.y - C.y) - (C.y - A.y) * (D.x - C.x)) / denom;
+      const u = ((C.x - A.x) * (B.y - A.y) - (C.y - A.y) * (B.x - A.x)) / denom;
+
+      // Include near-endpoint hits so T-junctions are also caught cleanly
+      if (t > 0.01 && t < 0.99 && u > 0.01 && u < 0.99) {
+        return {
+          x: A.x + t * (B.x - A.x),
+          y: A.y + t * (B.y - A.y),
+          t,
+          u
+        };
+      }
+      return null;
+    }
+
+    function findPreviewIntersections(nodeA, pointB, ignoreNodeId = null) {
+      const hits = [];
+      for (const e of state.edges) {
+        if (e.u === nodeA.id || e.v === nodeA.id) continue;
+        if (ignoreNodeId && (e.u === ignoreNodeId || e.v === ignoreNodeId)) continue;
+        const C = getNode(e.u);
+        const D = getNode(e.v);
+        if (!C || !D) continue;
+        const inter = segmentIntersection(nodeA, pointB, C, D);
+        if (inter) hits.push({ edge: e, ...inter });
+      }
+      return hits;
+    }
+
+    function createNode(x, y, isSplit = false) {
+      const id = `V${state.nextNodeIdx++}`;
+      const node = {
+        id,
+        label: id,
+        x: Math.round(x),
+        y: Math.round(y),
+        isSplit,
+        glowUntil: isSplit ? performance.now() + 2600 : 0
+      };
+      state.nodes.push(node);
+      return node;
+    }
+
+    function hasEdgeBetween(uId, vId) {
+      return state.edges.some(e => (e.u === uId && e.v === vId) || (e.u === vId && e.v === uId));
+    }
+
+    function addRawEdge(uId, vId, roadType) {
+      if (uId === vId || hasEdgeBetween(uId, vId)) return null;
+      const u = getNode(uId);
+      const v = getNode(vId);
+      if (!u || !v) return null;
+      const m = calcEdgeMetrics(u, v, roadType);
+      const edge = { id: `E${state.nextEdgeIdx++}`, u: uId, v: vId, roadType, ...m };
+      state.edges.push(edge);
+      return edge;
+    }
+
+    /**
+     * Split a single edge at an existing vertex ID (creating a T-junction or X-junction)
+     */
+    function splitEdgeAtVertex(edgeId, vertexId) {
+      const idx = state.edges.findIndex(e => e.id === edgeId);
+      if (idx === -1) return;
+      const oldE = state.edges[idx];
+      if (oldE.u === vertexId || oldE.v === vertexId) return;
+      state.edges.splice(idx, 1);
+      addRawEdge(oldE.u, vertexId, oldE.roadType);
+      addRawEdge(vertexId, oldE.v, oldE.roadType);
+    }
+
+    /**
+     * MERGE_RADIUS = 12px Planar Insertion:
+     * 1. Finds all crossings between new segment (uId, vId) and existing edges.
+     * 2. Clusters/merges crossings within 12px of each other OR within 12px of an existing vertex
+     *    into ONE SINGLE intersection vertex.
+     * 3. Splits all crossing edges and the new segment at that single vertex.
+     */
+    function insertEdgePlanar(uId, vId, roadType = 'main', skipSplit = false) {
+      if (uId === vId) return;
+      const uNode = getNode(uId);
+      const vNode = getNode(vId);
+      if (!uNode || !vNode) return;
+
+      const splitChk = $('chk-planar-split');
+      const allowSplit = !skipSplit && (splitChk ? splitChk.checked : true);
+
+      if (!allowSplit) {
+        addRawEdge(uId, vId, roadType);
+        return;
+      }
+
+      const rawCrossings = findPreviewIntersections(uNode, vNode, vId);
+      if (rawCrossings.length === 0) {
+        addRawEdge(uId, vId, roadType);
+        return;
+      }
+
+      rawCrossings.sort((a, b) => a.t - b.t);
+
+      // Group crossings within MERGE_RADIUS (12px) into clusters
+      const clusters = [];
+      for (const hit of rawCrossings) {
+        const existingCluster = clusters.find(c => dist2D(c.x, c.y, hit.x, hit.y) <= MERGE_RADIUS);
+        if (existingCluster) {
+          existingCluster.hits.push(hit);
+          existingCluster.x = existingCluster.hits.reduce((s, h) => s + h.x, 0) / existingCluster.hits.length;
+          existingCluster.y = existingCluster.hits.reduce((s, h) => s + h.y, 0) / existingCluster.hits.length;
+        } else {
+          clusters.push({ x: hit.x, y: hit.y, t: hit.t, hits: [hit] });
+        }
+      }
+
+      const chainVertexIds = [uId];
+      let mergedVertexCount = 0;
+
+      for (const cluster of clusters) {
+        // Check if an existing vertex is already within MERGE_RADIUS (12px) of this cluster
+        let junctionNode = null;
+        let minExistingDist = MERGE_RADIUS;
+        for (const existingV of state.nodes) {
+          if (existingV.id === uId || existingV.id === vId) continue;
+          const d = dist2D(cluster.x, cluster.y, existingV.x, existingV.y);
+          if (d <= minExistingDist) {
+            minExistingDist = d;
+            junctionNode = existingV;
+          }
+        }
+
+        if (junctionNode) {
+          junctionNode.glowUntil = performance.now() + 2600;
+        } else {
+          junctionNode = createNode(cluster.x, cluster.y, true);
+          mergedVertexCount++;
+        }
+
+        // Split all crossing edges in this cluster at the single junctionNode
+        for (const hit of cluster.hits) {
+          splitEdgeAtVertex(hit.edge.id, junctionNode.id);
+        }
+
+        if (chainVertexIds[chainVertexIds.length - 1] !== junctionNode.id) {
+          chainVertexIds.push(junctionNode.id);
+        }
+      }
+
+      if (chainVertexIds[chainVertexIds.length - 1] !== vId) {
+        chainVertexIds.push(vId);
+      }
+
+      for (let i = 0; i < chainVertexIds.length - 1; i++) {
+        addRawEdge(chainVertexIds[i], chainVertexIds[i + 1], roadType);
+      }
+
+      if (mergedVertexCount > 0) {
+        appendEventLog(`✂️ Tự tách & gộp giao điểm phẳng: tạo ${mergedVertexCount} đỉnh giao lộ chung`);
+        showToast(`Đã tự tách & gộp giao điểm phẳng thành 1 đỉnh giao lộ chung!`, 'ok');
+      }
+    }
+
+    function recalculateEdgeWeights() {
+      for (const e of state.edges) {
+        const u = getNode(e.u);
+        const v = getNode(e.v);
+        if (!u || !v) continue;
+        const m = calcEdgeMetrics(u, v, e.roadType);
+        e.distanceKm = m.distanceKm;
+        e.timeMin = m.timeMin;
+      }
+      for (const amb of state.fleet) {
+        if (amb.status === 'IDLE') {
+          const st = getStation(amb.homeStationId);
+          const n = st ? getNode(st.nodeId) : null;
+          if (n) amb.pos = { x: n.x, y: n.y };
+        }
+      }
+    }
+
+    // ==================== 7. DIJKSTRA SHORTEST PATH ====================
+
+    function buildAdjacency() {
+      const adj = {};
+      for (const n of state.nodes) adj[n.id] = [];
+      for (const e of state.edges) {
+        if (adj[e.u] && adj[e.v]) {
+          adj[e.u].push({ to: e.v, edge: e });
+          adj[e.v].push({ to: e.u, edge: e });
+        }
+      }
+      return adj;
+    }
+
+    function shortestPathDijkstra(startId, endId) {
+      const adj = buildAdjacency();
+      const dist = {};
+      const prev = {};
+      const prevEdge = {};
+      const visited = new Set();
+
+      for (const n of state.nodes) {
+        dist[n.id] = Infinity;
+        prev[n.id] = null;
+        prevEdge[n.id] = null;
+      }
+      if (!(startId in dist) || !(endId in dist)) return null;
+      dist[startId] = 0;
+
+      while (visited.size < state.nodes.length) {
+        let u = null;
+        let minD = Infinity;
+        for (const n of state.nodes) {
+          if (!visited.has(n.id) && dist[n.id] < minD) {
+            minD = dist[n.id];
+            u = n.id;
+          }
+        }
+        if (u === null || u === endId) break;
+        visited.add(u);
+
+        for (const nb of adj[u]) {
+          if (visited.has(nb.to)) continue;
+          const alt = dist[u] + nb.edge.timeMin;
+          if (alt < dist[nb.to]) {
+            dist[nb.to] = alt;
+            prev[nb.to] = u;
+            prevEdge[nb.to] = nb.edge;
+          }
+        }
+      }
+
+      if (dist[endId] === Infinity) return null;
+
+      const nodeIds = [];
+      const edgeIds = [];
+      let totalKm = 0;
+      let curr = endId;
+      while (curr !== null) {
+        nodeIds.unshift(curr);
+        if (prevEdge[curr]) {
+          edgeIds.unshift(prevEdge[curr].id);
+          totalKm += prevEdge[curr].distanceKm;
+        }
+        curr = prev[curr];
+      }
+
+      return {
+        nodeIds,
+        edgeIds,
+        durationMin: +dist[endId].toFixed(2),
+        distanceKm: +totalKm.toFixed(2)
+      };
+    }
+
+    function nearestVertexToPoint(x, y) {
+      let best = state.nodes[0] || null;
+      let bestD = Infinity;
+      for (const n of state.nodes) {
+        const d = dist2D(x, y, n.x, n.y);
+        if (d < bestD) {
+          bestD = d;
+          best = n;
+        }
+      }
+      return best;
+    }
+
+    // ==================== 8. STATIONS, FLEET, DISPATCH (1 XE = 1 NGƯỜI) & RTB ====================
+
+    function getIncident(id) {
+      return state.incidents.find(inc => inc.id === id) || null;
+    }
+
+    function getIncidentActiveCount(incidentId) {
+      // Count ambulances currently heading to pick up or treating a victim for this incident
+      return state.fleet.filter(
+        v => v.targetIncidentId === incidentId && (v.status === 'EN_ROUTE' || v.status === 'ON_SCENE')
+      ).length;
+    }
+
+    function getIncidentInTransitToBaseCount(incidentId) {
+      // Count ambulances already carrying 1 victim from this incident back to station
+      return state.fleet.filter(
+        v => v.targetIncidentId === incidentId && v.status === 'RETURNING_TO_BASE' && v.carryingPatient
+      ).length;
+    }
+
+    function getIncidentWaitingCount(inc) {
+      if (!inc) return 0;
+      const active = getIncidentActiveCount(inc.id);
+      const inTransit = getIncidentInTransitToBaseCount(inc.id);
+      return Math.max(0, inc.totalVictims - inc.rescuedCount - active - inTransit);
+    }
+
+    function rebuildFleetFromStations() {
+      state.fleet = [];
+      let idx = 1;
+      for (const st of state.stations) {
+        const node = getNode(st.nodeId);
+        const startPos = node ? { x: node.x, y: node.y } : { x: 0, y: 0 };
+        for (let i = 0; i < st.totalVehicles; i++) {
+          state.fleet.push({
+            id: `AMB-${idx}`,
+            code: `AMB-${String(idx).padStart(2, '0')}`,
+            homeStationId: st.id,
+            targetStationId: st.id,
+            currentNodeId: st.nodeId,
+            pos: { ...startPos },
+            status: 'IDLE', // IDLE | EN_ROUTE | ON_SCENE | RETURNING_TO_BASE
+            carryingPatient: false,
+            targetIncidentId: null,
+            sceneNodeId: null,
+            path: [],
+            outboundMin: 0,
+            returnMin: 0,
+            legTotalMin: 0,
+            legTotalKm: 0,
+            legProgress: 0,
+            onSceneElapsed: 0
+          });
+          idx++;
+        }
+      }
+      for (const inc of state.incidents) {
+        inc.rescuedCount = 0;
+      }
+    }
+
+    // ==================== 7. DIJKSTRA SHORTEST PATH ====================
+
+    function buildAdjacency() {
+      const adj = {};
+      for (const n of state.nodes) adj[n.id] = [];
+      for (const e of state.edges) {
+        if (adj[e.u] && adj[e.v]) {
+          adj[e.u].push({ to: e.v, edge: e });
+          adj[e.v].push({ to: e.u, edge: e });
+        }
+      }
+      return adj;
+    }
+
+    function shortestPathDijkstra(startId, endId) {
+      const adj = buildAdjacency();
+      const dist = {};
+      const prev = {};
+      const prevEdge = {};
+      const visited = new Set();
+
+      for (const n of state.nodes) {
+        dist[n.id] = Infinity;
+        prev[n.id] = null;
+        prevEdge[n.id] = null;
+      }
+      if (!(startId in dist) || !(endId in dist)) return null;
+      dist[startId] = 0;
+
+      while (visited.size < state.nodes.length) {
+        let u = null;
+        let minD = Infinity;
+        for (const n of state.nodes) {
+          if (!visited.has(n.id) && dist[n.id] < minD) {
+            minD = dist[n.id];
+            u = n.id;
+          }
+        }
+        if (u === null || u === endId) break;
+        visited.add(u);
+
+        for (const nb of adj[u]) {
+          if (visited.has(nb.to)) continue;
+          const alt = dist[u] + nb.edge.timeMin;
+          if (alt < dist[nb.to]) {
+            dist[nb.to] = alt;
+            prev[nb.to] = u;
+            prevEdge[nb.to] = nb.edge;
+          }
+        }
+      }
+
+      if (dist[endId] === Infinity) return null;
+
+      const nodeIds = [];
+      const edgeIds = [];
+      let totalKm = 0;
+      let curr = endId;
+      while (curr !== null) {
+        nodeIds.unshift(curr);
+        if (prevEdge[curr]) {
+          edgeIds.unshift(prevEdge[curr].id);
+          totalKm += prevEdge[curr].distanceKm;
+        }
+        curr = prev[curr];
+      }
+
+      return {
+        nodeIds,
+        edgeIds,
+        durationMin: +dist[endId].toFixed(2),
+        distanceKm: +totalKm.toFixed(2)
+      };
+    }
+
+    function nearestVertexToPoint(x, y) {
+      let best = state.nodes[0] || null;
+      let bestD = Infinity;
+      for (const n of state.nodes) {
+        const d = dist2D(x, y, n.x, n.y);
+        if (d < bestD) {
+          bestD = d;
+          best = n;
+        }
+      }
+      return best;
+    }
+
+    // ==================== 8. STATIONS, FLEET, DISPATCH & RTB ====================
+
+    function rebuildFleetFromStations() {
+      state.fleet = [];
+      let idx = 1;
+      for (const st of state.stations) {
+        const node = getNode(st.nodeId);
+        const startPos = node ? { x: node.x, y: node.y } : { x: 0, y: 0 };
+        for (let i = 0; i < st.totalVehicles; i++) {
+          state.fleet.push({
+            id: `AMB-${idx}`,
+            code: `AMB-${String(idx).padStart(2, '0')}`,
+            homeStationId: st.id,
+            targetStationId: st.id,
+            currentNodeId: st.nodeId,
+            pos: { ...startPos },
+            status: 'IDLE', // IDLE | EN_ROUTE | ON_SCENE | RETURNING_TO_BASE
+            sceneNodeId: null,
+            path: [],
+            outboundMin: 0,
+            returnMin: 0,
+            legTotalMin: 0,
+            legTotalKm: 0,
+            legProgress: 0,
+            onSceneElapsed: 0
+          });
+          idx++;
+        }
+      }
+      if (state.accident) {
+        state.accident.assignedVehicles = 0;
+        state.accident.status = 'pending';
+      }
+    }
+
+    function onKSliderChange(val) {
+      setText('k-val', val);
+    }
+
+    function autoPlaceStationsKCenter() {
+      if (state.nodes.length === 0) {
+        showToast('Bản đồ đang trống! Hãy tự chọn điểm và nối đường trước.', 'warn');
+        return;
+      }
+      saveUndoSnapshot();
+      const slider = $('k-slider');
+      const k = Math.min(slider ? parseInt(slider.value, 10) : 2, state.nodes.length);
+
+      const distMatrix = {};
+      for (const u of state.nodes) {
+        distMatrix[u.id] = {};
+        for (const v of state.nodes) {
+          if (u.id === v.id) distMatrix[u.id][v.id] = 0;
+          else {
+            const sp = shortestPathDijkstra(u.id, v.id);
+            distMatrix[u.id][v.id] = sp ? sp.durationMin : 9999;
+          }
+        }
+      }
+
+      // First station minimizes worst-case response time
+      let firstNode = state.nodes[0].id;
+      let bestMax = Infinity;
+      for (const cand of state.nodes) {
+        let worst = 0;
+        for (const target of state.nodes) {
+          if (distMatrix[cand.id][target.id] > worst) worst = distMatrix[cand.id][target.id];
+        }
+        if (worst < bestMax) {
+          bestMax = worst;
+          firstNode = cand.id;
+        }
+      }
+
+      const selected = [firstNode];
+      while (selected.length < k) {
+        let farthest = null;
+        let maxMinDist = -1;
+        for (const cand of state.nodes) {
+          if (selected.includes(cand.id)) continue;
+          let minToStations = Infinity;
+          for (const stNode of selected) {
+            if (distMatrix[stNode][cand.id] < minToStations) minToStations = distMatrix[stNode][cand.id];
+          }
+          if (minToStations > maxMinDist) {
+            maxMinDist = minToStations;
+            farthest = cand.id;
+          }
+        }
+        if (farthest) selected.push(farthest);
+        else break;
+      }
+
+      state.stations = [];
+      state.nextStationIdx = 1;
+      for (const nodeId of selected) {
+        state.stations.push({
+          id: `S${state.nextStationIdx}`,
+          nodeId,
+          name: `Trạm S${state.nextStationIdx}`,
+          totalVehicles: 2
+        });
+        state.nextStationIdx++;
+      }
+
+      rebuildFleetFromStations();
+      refreshAllUI();
+      appendEventLog(`⚡ K-Center Minimax(K=${selected.length}): Đặt trạm tại [${selected.join(', ')}]`);
+      showToast(`Đã đặt tối ưu ${selected.length} trạm cứu thương theo K-Center Minimax!`, 'ok');
+    }
+
+    function toggleManualStationMode() {
+      if (ui.tool === 'setStation') setTool('select');
+      else setTool('setStation');
+    }
+
+    function toggleStationAtVertex(nodeId) {
+      saveUndoSnapshot();
+      const idx = state.stations.findIndex(s => s.nodeId === nodeId);
+      if (idx !== -1) {
+        const rem = state.stations.splice(idx, 1)[0];
+        appendEventLog(`🏥 Gỡ ${rem.name} khỏi đỉnh ${nodeId}`);
+        showToast(`Đã gỡ ${rem.id} khỏi đỉnh ${nodeId}`);
+      } else {
+        const st = {
+          id: `S${state.nextStationIdx}`,
+          nodeId,
+          name: `Trạm S${state.nextStationIdx}`,
+          totalVehicles: 2
+        };
+        state.nextStationIdx++;
+        state.stations.push(st);
+        appendEventLog(`🏥 Đặt ${st.name} (2 xe) tại đỉnh ${nodeId}`);
+        showToast(`Đã đặt ${st.id} tại đỉnh ${nodeId}`, 'ok');
+      }
+      rebuildFleetFromStations();
+      refreshAllUI();
+    }
+
+    function changeStationVehicleCount(stationId, delta) {
+      const st = getStation(stationId);
+      if (!st) return;
+      st.totalVehicles = Math.max(1, Math.min(5, st.totalVehicles + delta));
+      rebuildFleetFromStations();
+      refreshAllUI();
+    }
+
+    function togglePickAccidentMode() {
+      if (ui.tool === 'setAccident') setTool('select');
+      else setTool('setAccident');
+    }
+
+    function setAccidentAtVertex(nodeId) {
+      saveUndoSnapshot();
+      const existing = state.incidents.find(inc => inc.nodeId === nodeId);
+      if (existing) {
+        existing.totalVictims = Math.min(10, existing.totalVictims + 1);
+        refreshAllUI();
+        appendEventLog(`🩹 Tăng số người bị thương tại ${nodeId} lên ${existing.totalVictims} người`);
+        showToast(`Điểm ${nodeId}: Đã cập nhật thành ${existing.totalVictims} người bị thương!`, 'warn');
+        return;
+      }
+
+      const inc = {
+        id: `INC-${state.nextIncidentIdx++}`,
+        nodeId,
+        totalVictims: ui.neededVehicles,
+        rescuedCount: 0
+      };
+      state.incidents.push(inc);
+      refreshAllUI();
+      appendEventLog(`🩹 Chọn điểm bị thương tại ${nodeId} (${inc.totalVictims} người)`);
+      showToast(`Đã đặt điểm bị thương tại ${nodeId} (${inc.totalVictims} người • 1 xe = 1 người)`, 'warn');
+    }
+
+    function changeIncidentVictims(incidentId, delta) {
+      const inc = getIncident(incidentId);
+      if (!inc) return;
+      const minAllowed = Math.max(1, inc.rescuedCount + getIncidentActiveCount(inc.id) + getIncidentInTransitToBaseCount(inc.id));
+      inc.totalVictims = Math.max(minAllowed, Math.min(10, inc.totalVictims + delta));
+      refreshAllUI();
+    }
+
+    function removeIncident(incidentId) {
+      state.incidents = state.incidents.filter(inc => inc.id !== incidentId);
+      refreshAllUI();
+    }
+
+    function clearAllIncidents() {
+      state.incidents = [];
+      refreshAllUI();
+    }
+
+    function changeNeededVehicles(delta) {
+      ui.neededVehicles = Math.max(1, Math.min(10, ui.neededVehicles + delta));
+      setText('needed-veh-val', ui.neededVehicles);
+      if (state.incidents.length === 1) {
+        changeIncidentVictims(state.incidents[0].id, delta);
+      }
+    }
+
+    /**
+     * Dispatch available IDLE ambulances to waiting injured people (Strict 1 ambulance = 1 victim).
+     * Each idle vehicle is matched to the closest/fastest waiting victim via Dijkstra.
+     */
+    function dispatchAvailableVehiclesToWaiting(isAutoWave = false) {
+      if (state.stations.length === 0) {
+        if (!isAutoWave) showToast('Chưa có trạm cứu thương! Hãy đặt trạm ở Bước 1.', 'warn');
+        return 0;
+      }
+
+      // Build list of individual waiting victim slots across all injured points
+      const waitingSlots = [];
+      for (const inc of state.incidents) {
+        const waitCnt = getIncidentWaitingCount(inc);
+        for (let i = 0; i < waitCnt; i++) {
+          waitingSlots.push(inc);
+        }
+      }
+
+      if (waitingSlots.length === 0) {
+        if (!isAutoWave) showToast('Hiện không có người bị thương nào đang chờ xe!');
+        return 0;
+      }
+
+      let dispatchedCount = 0;
+
+      // Greedily assign each available IDLE vehicle to the nearest/fastest waiting victim slot
+      while (waitingSlots.length > 0) {
+        const idleFleet = state.fleet.filter(v => v.status === 'IDLE');
+        if (idleFleet.length === 0) break;
+
+        let bestPair = null;
+        for (const amb of idleFleet) {
+          const st = getStation(amb.homeStationId);
+          if (!st) continue;
+          for (let sIdx = 0; sIdx < waitingSlots.length; sIdx++) {
+            const inc = waitingSlots[sIdx];
+            const sp = shortestPathDijkstra(st.nodeId, inc.nodeId);
+            if (sp && (!bestPair || sp.durationMin < bestPair.sp.durationMin)) {
+              bestPair = { amb, st, inc, sIdx, sp };
+            }
+          }
+        }
+
+        if (!bestPair) break;
+
+        const { amb, st, inc, sIdx, sp } = bestPair;
+        waitingSlots.splice(sIdx, 1);
+
+        const stNode = getNode(st.nodeId);
+        amb.status = 'EN_ROUTE';
+        amb.carryingPatient = false;
+        amb.targetIncidentId = inc.id;
+        amb.sceneNodeId = inc.nodeId;
+        amb.path = sp.nodeIds;
+        amb.outboundMin = Math.max(0.25, sp.durationMin);
+        amb.returnMin = 0;
+        amb.legTotalMin = amb.outboundMin;
+        amb.legTotalKm = sp.distanceKm;
+        amb.legProgress = 0;
+        amb.onSceneElapsed = 0;
+        if (stNode) amb.pos = { x: stNode.x, y: stNode.y };
+
+        dispatchedCount++;
+        const waveTag = isAutoWave ? '🔄 Đợt 2+ (Xe về trạm sớm nhất)' : '🚑 Xuất kích';
+        appendEventLog(`${waveTag} ${amb.code} (chở 1 người): ${st.id}(${st.nodeId}) → ${inc.nodeId} (${amb.outboundMin}p)`);
+      }
+
+      refreshAllUI();
+      return dispatchedCount;
+    }
+
+    function runDispatch() {
+      if (state.incidents.length === 0) {
+        showToast('Chưa chọn điểm bị thương! Hãy bấm "Chọn điểm bị thương" rồi click lên đỉnh.', 'warn');
+        return;
+      }
+      if (state.stations.length === 0) {
+        showToast('Chưa có trạm cứu thương! Hãy đặt trạm ở Bước 1.', 'warn');
+        return;
+      }
+
+      const dispatched = dispatchAvailableVehiclesToWaiting(false);
+      const remainingWait = state.incidents.reduce((sum, inc) => sum + getIncidentWaitingCount(inc), 0);
+
+      if (dispatched === 0 && remainingWait > 0) {
+        showToast('Không có đường nối tới điểm bị thương hoặc tất cả xe đều đang bận!', 'warn');
+      } else if (remainingWait > 0) {
+        showToast(
+          `Đã điều ${dispatched} xe (1 xe = 1 người). Còn ${remainingWait} người chờ — Xe về trạm sớm nhất sẽ tự quay lại đón!`,
+          'warn'
+        );
+      } else if (dispatched > 0) {
+        showToast(`Đã điều phối ${dispatched} xe cứu thương (1 xe = 1 người) tới hiện trường!`, 'ok');
+      }
+    }
+
+    function beginVehicleReturnToBase(amb, reason = 'Chở nạn nhân về trạm') {
+      if (!amb || amb.status === 'IDLE' || amb.status === 'RETURNING_TO_BASE') return;
+      if (state.stations.length === 0) return;
+
+      let fromNodeId = amb.sceneNodeId;
+      if (amb.status === 'EN_ROUTE' || !fromNodeId) {
+        const nearest = nearestVertexToPoint(amb.pos.x, amb.pos.y);
+        fromNodeId = nearest ? nearest.id : amb.currentNodeId;
+        // Recalled before reaching scene -> patient was not picked up yet
+        amb.carryingPatient = false;
+        amb.targetIncidentId = null;
+      }
+
+      const stratEl = $('rtb-strategy');
+      const strategy = stratEl ? stratEl.value : 'home';
+      let destStation = null;
+      let destPath = null;
+
+      if (strategy === 'home') {
+        const homeSt = getStation(amb.homeStationId) || state.stations[0];
+        const sp = shortestPathDijkstra(fromNodeId, homeSt.nodeId);
+        if (sp) {
+          destStation = homeSt;
+          destPath = sp;
+        }
+      }
+
+      if (!destStation || !destPath) {
+        let minTime = Infinity;
+        for (const st of state.stations) {
+          const sp = shortestPathDijkstra(fromNodeId, st.nodeId);
+          if (sp && sp.durationMin < minTime) {
+            minTime = sp.durationMin;
+            destStation = st;
+            destPath = sp;
+          }
+        }
+      }
+
+      if (!destStation || !destPath) {
+        destStation = getStation(amb.homeStationId) || state.stations[0];
+        destPath = { nodeIds: [destStation.nodeId], durationMin: 0.2, distanceKm: 0 };
+      }
+
+      const fromNode = getNode(fromNodeId);
+      if (fromNode && amb.status === 'EN_ROUTE') {
+        amb.pos = { x: fromNode.x, y: fromNode.y };
+      }
+
+      amb.status = 'RETURNING_TO_BASE';
+      amb.targetStationId = destStation.id;
+      amb.sceneNodeId = null;
+      amb.path = destPath.nodeIds;
+      amb.returnMin = Math.max(0.25, destPath.durationMin);
+      amb.legTotalMin = amb.returnMin;
+      amb.legTotalKm = destPath.distanceKm;
+      amb.legProgress = 0;
+
+      const patientNote = amb.carryingPatient ? 'chở 1 nạn nhân về' : 'rỗng về';
+      appendEventLog(`↩ ${amb.code} (${patientNote}) ${destStation.id} (${reason}) • ${amb.returnMin}p`);
+      refreshAllUI();
+    }
+
+    function recallSingleVehicle(vehicleId) {
+      const amb = state.fleet.find(v => v.id === vehicleId);
+      if (!amb || amb.status === 'IDLE' || amb.status === 'RETURNING_TO_BASE') return;
+      beginVehicleReturnToBase(amb, 'Gọi về thủ công');
+      showToast(`Đã gọi ${amb.code} chạy về trạm!`, 'ok');
+    }
+
+    function recallAllVehiclesToBase() {
+      const activeList = state.fleet.filter(v => v.status === 'EN_ROUTE' || v.status === 'ON_SCENE');
+      if (activeList.length === 0) {
+        showToast('Không có xe nào đang làm nhiệm vụ để gọi về!', 'warn');
+        return;
+      }
+      for (const amb of activeList) {
+        beginVehicleReturnToBase(amb, 'Thu hồi toàn đội');
+      }
+      showToast(`Đã gọi ${activeList.length} xe cứu thương chạy về trạm!`, 'ok');
+    }
+
+    function finishVehicleReturnToBase(amb) {
+      const st = getStation(amb.targetStationId) || getStation(amb.homeStationId) || state.stations[0];
+      if (st) {
+        if (amb.homeStationId !== st.id) {
+          const oldSt = getStation(amb.homeStationId);
+          if (oldSt && oldSt.totalVehicles > 0) oldSt.totalVehicles--;
+          st.totalVehicles++;
+          amb.homeStationId = st.id;
+        }
+        amb.currentNodeId = st.nodeId;
+        const n = getNode(st.nodeId);
+        if (n) amb.pos = { x: n.x, y: n.y };
+      }
+
+      // Deliver carried injured person safely to the station
+      if (amb.carryingPatient && amb.targetIncidentId) {
+        const inc = getIncident(amb.targetIncidentId);
+        if (inc) {
+          inc.rescuedCount = Math.min(inc.totalVictims, inc.rescuedCount + VEHICLE_CAPACITY);
+          appendEventLog(`✅ ${amb.code} đưa 1 nạn nhân từ ${inc.nodeId} về ${st ? st.id : 'trạm'} an toàn (${inc.rescuedCount}/${inc.totalVictims})`);
+          if (inc.rescuedCount >= inc.totalVictims) {
+            showToast(`🎉 Đã cứu hộ an toàn toàn bộ ${inc.totalVictims}/${inc.totalVictims} người tại ${inc.nodeId}!`, 'ok');
+            state.incidents = state.incidents.filter(item => item.id !== inc.id);
+          }
+        }
+      } else {
+        appendEventLog(`✅ ${amb.code} đã về tới ${st ? st.id : 'trạm'} (Sẵn sàng)`);
+      }
+
+      amb.status = 'IDLE';
+      amb.carryingPatient = false;
+      amb.targetIncidentId = null;
+      amb.path = [];
+      amb.legProgress = 0;
+      amb.legTotalKm = 0;
+
+      // Immediately check if any injured victims are still waiting (e.g., 5 victims, 4 ambulances -> 5th victim waiting)
+      const remainingWait = state.incidents.reduce((sum, inc) => sum + getIncidentWaitingCount(inc), 0);
+      if (remainingWait > 0) {
+        const nextWave = dispatchAvailableVehiclesToWaiting(true);
+        if (nextWave > 0) {
+          showToast(
+            `🔄 ${amb.code} về trạm sớm nhất — Tự động xuất kích đón người bị thương còn lại!`,
+            'ok'
+          );
+        }
+      }
+
+      refreshAllUI();
+    }
+
+    function resetSimulation() {
+      rebuildFleetFromStations();
+      state.simTimeMin = 0;
+      refreshAllUI();
+      appendEventLog('↺ Đặt lại mô phỏng: Toàn bộ xe trở về trạm');
+      showToast('Đã đặt lại trạng thái mô phỏng!');
+    }
+
+    // ==================== 9. SAMPLE DATA & CLEAR BLANK MAP ====================
+
+    function resetGraphArrays() {
+      state.nodes = [];
+      state.edges = [];
+      state.stations = [];
+      state.incidents = [];
+      state.fleet = [];
+      state.nextNodeIdx = 1;
+      state.nextEdgeIdx = 1;
+      state.nextStationIdx = 1;
+      state.nextIncidentIdx = 1;
+      state.simTimeMin = 0;
+      ui.edgeStartNodeId = null;
+    }
+
+    function clearBlankMap() {
+      saveUndoSnapshot();
+      resetGraphArrays();
+      centerAndFitMap();
+      setTool('addNode');
+      refreshAllUI();
+      appendEventLog('🧹 Xóa trắng bản đồ — Sẵn sàng tự chọn điểm (N) và nối đường (E)');
+      showToast('Bản đồ đã trống! Click lên màn hình để tự tạo các điểm giao lộ.', 'ok');
+    }
+
+    function loadSampleMap() {
+      resetGraphArrays();
+
+      // 14 vertices
+      const coords = [
+        [150, 125], [400, 100], [675, 125], [950, 125], // V1..V4
+        [125, 325], [350, 300], [575, 300], [800, 325], [1025, 325], // V5..V9
+        [200, 525], [450, 500], [700, 500], [925, 525], // V10..V13
+        [550, 675]                                      // V14
+      ];
+      coords.forEach(([x, y]) => createNode(x, y, false));
+
+      // 20 planar edges across 3 road types
+      const edgeSpecs = [
+        ['V1', 'V2', 'highway'], ['V2', 'V3', 'highway'], ['V3', 'V4', 'highway'],
+        ['V2', 'V6', 'highway'], ['V6', 'V7', 'highway'], ['V7', 'V12', 'highway'], ['V12', 'V14', 'highway'],
+        ['V1', 'V5', 'main'], ['V5', 'V6', 'main'], ['V7', 'V8', 'main'], ['V8', 'V9', 'main'],
+        ['V4', 'V9', 'main'], ['V5', 'V10', 'main'], ['V10', 'V11', 'main'], ['V11', 'V12', 'main'],
+        ['V12', 'V13', 'main'], ['V9', 'V13', 'main'], ['V13', 'V14', 'main'],
+        ['V3', 'V7', 'local'], ['V6', 'V11', 'local']
+      ];
+      edgeSpecs.forEach(([u, v, rt]) => addRawEdge(u, v, rt));
+
+      // 2 Ambulance Stations (4 vehicles total)
+      state.stations = [
+        { id: 'S1', nodeId: 'V2', name: 'Trạm S1', totalVehicles: 2 },
+        { id: 'S2', nodeId: 'V9', name: 'Trạm S2', totalVehicles: 2 }
+      ];
+      state.nextStationIdx = 3;
+      rebuildFleetFromStations();
+
+      // Default injured point at V7
+      state.incidents = [
+        { id: 'INC-1', nodeId: 'V7', totalVictims: 2, rescuedCount: 0 }
+      ];
+      state.nextIncidentIdx = 2;
+      ui.neededVehicles = 2;
+      setText('needed-veh-val', '2');
+
+      refreshAllUI();
+      appendEventLog('🗺️ Nạp dữ liệu mẫu: 14 đỉnh, 20 cạnh, 2 trạm (4 xe), 1 điểm bị thương (V7)');
+      requestAnimationFrame(() => centerAndFitMap());
+    }
+
+    // ==================== 10. CANVAS RENDERING (100% FULL-FILL GRID) ====================
+
+    function interpolatePathPosition(nodeIds, progress) {
+      if (!nodeIds || nodeIds.length === 0) return { x: 0, y: 0 };
+      if (nodeIds.length === 1) {
+        const n = getNode(nodeIds[0]);
+        return n ? { x: n.x, y: n.y } : { x: 0, y: 0 };
+      }
+
+      const segs = [];
+      let totalLen = 0;
+      for (let i = 0; i < nodeIds.length - 1; i++) {
+        const a = getNode(nodeIds[i]);
+        const b = getNode(nodeIds[i + 1]);
+        if (!a || !b) continue;
+        const d = dist2D(a.x, a.y, b.x, b.y);
+        segs.push({ a, b, d });
+        totalLen += d;
+      }
+
+      if (totalLen === 0) {
+        const n = getNode(nodeIds[0]);
+        return { x: n.x, y: n.y };
+      }
+
+      const targetDist = Math.max(0, Math.min(1, progress)) * totalLen;
+      let acc = 0;
+      for (const s of segs) {
+        if (acc + s.d >= targetDist || s === segs[segs.length - 1]) {
+          const ratio = s.d > 0 ? (targetDist - acc) / s.d : 0;
+          return {
+            x: s.a.x + ratio * (s.b.x - s.a.x),
+            y: s.a.y + ratio * (s.b.y - s.a.y)
+          };
+        }
+        acc += s.d;
+      }
+      const last = getNode(nodeIds[nodeIds.length - 1]);
+      return { x: last.x, y: last.y };
+    }
+
+    function drawRoundRect(x, y, w, h, r) {
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.arcTo(x + w, y, x + w, y + h, r);
+      ctx.arcTo(x + w, y + h, x, y + h, r);
+      ctx.arcTo(x, y + h, x, y, r);
+      ctx.arcTo(x, y, x + w, y, r);
+      ctx.closePath();
+    }
+
+    function drawRoutePolyline(nodeIds, color, isDashed = false) {
+      if (!nodeIds || nodeIds.length < 2) return;
+      ctx.save();
+      ctx.strokeStyle = color;
+      ctx.fillStyle = color;
+      ctx.lineWidth = isDashed ? 3.2 : 4.2;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+
+      if (isDashed) {
+        ctx.setLineDash([9, 7]);
+        ctx.lineDashOffset = -ui.dashOffset;
+      }
+
+      ctx.beginPath();
+      nodeIds.forEach((nid, i) => {
+        const n = getNode(nid);
+        if (!n) return;
+        if (i === 0) ctx.moveTo(n.x, n.y);
+        else ctx.lineTo(n.x, n.y);
+      });
+      ctx.stroke();
+
+      // Direction arrows on segment midpoints
+      ctx.setLineDash([]);
+      for (let i = 0; i < nodeIds.length - 1; i++) {
+        const a = getNode(nodeIds[i]);
+        const b = getNode(nodeIds[i + 1]);
+        if (!a || !b) continue;
+        const mx = (a.x + b.x) / 2;
+        const my = (a.y + b.y) / 2;
+        const ang = Math.atan2(b.y - a.y, b.x - a.x);
+        const s = 6;
+        ctx.save();
+        ctx.translate(mx, my);
+        ctx.rotate(ang);
+        ctx.beginPath();
+        ctx.moveTo(s, 0);
+        ctx.lineTo(-s * 0.7, -s * 0.6);
+        ctx.lineTo(-s * 0.7, s * 0.6);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+      ctx.restore();
+    }
+
+    function renderCanvas() {
+      if (!ctx || !mapStage) return;
+      const rect = mapStage.getBoundingClientRect();
+      const canvasCssWidth = rect.width;
+      const canvasCssHeight = rect.height;
+
+      ctx.clearRect(0, 0, canvasCssWidth, canvasCssHeight);
+      ctx.save();
+      ctx.translate(cam.x, cam.y);
+      ctx.scale(cam.zoom, cam.zoom);
+
+      // 1. Background Map Image Overlay (if uploaded)
+      if (ui.bgImage.img) {
+        ctx.save();
+        ctx.globalAlpha = ui.bgImage.opacity;
+        const iw = ui.bgImage.img.width * ui.bgImage.scale;
+        const ih = ui.bgImage.img.height * ui.bgImage.scale;
+        ctx.drawImage(ui.bgImage.img, ui.bgImage.x, ui.bgImage.y, iw, ih);
+        if (!ui.bgImage.locked) {
+          ctx.globalAlpha = 0.85;
+          ctx.strokeStyle = '#22d3ee';
+          ctx.lineWidth = 2 / cam.zoom;
+          ctx.setLineDash([8 / cam.zoom, 5 / cam.zoom]);
+          ctx.strokeRect(ui.bgImage.x, ui.bgImage.y, iw, ih);
+        }
+        ctx.restore();
+      }
+
+      // 2. FULL-FILL COORDINATE GRID (Exact camera inverse bounds)
+      if (ui.showGrid) {
+        const worldLeft = (0 - cam.x) / cam.zoom;
+        const worldRight = (canvasCssWidth - cam.x) / cam.zoom;
+        const worldTop = (0 - cam.y) / cam.zoom;
+        const worldBottom = (canvasCssHeight - cam.y) / cam.zoom;
+
+        const startX = Math.floor(worldLeft / GRID_STEP) * GRID_STEP;
+        const endX = Math.ceil(worldRight / GRID_STEP) * GRID_STEP;
+        const startY = Math.floor(worldTop / GRID_STEP) * GRID_STEP;
+        const endY = Math.ceil(worldBottom / GRID_STEP) * GRID_STEP;
+
+        for (let x = startX; x <= endX; x += GRID_STEP) {
+          const isMajor = Math.round(x) % 100 === 0;
+          ctx.strokeStyle = isMajor ? 'rgba(148, 163, 184, 0.15)' : 'rgba(148, 163, 184, 0.055)';
+          ctx.lineWidth = (isMajor ? 1 : 0.6) / cam.zoom;
+          ctx.beginPath();
+          ctx.moveTo(x, worldTop);
+          ctx.lineTo(x, worldBottom);
+          ctx.stroke();
+        }
+
+        for (let y = startY; y <= endY; y += GRID_STEP) {
+          const isMajor = Math.round(y) % 100 === 0;
+          ctx.strokeStyle = isMajor ? 'rgba(148, 163, 184, 0.15)' : 'rgba(148, 163, 184, 0.055)';
+          ctx.lineWidth = (isMajor ? 1 : 0.6) / cam.zoom;
+          ctx.beginPath();
+          ctx.moveTo(worldLeft, y);
+          ctx.lineTo(worldRight, y);
+          ctx.stroke();
+        }
+      }
+
+      // 3. Road Edges
+      for (const e of state.edges) {
+        const u = getNode(e.u);
+        const v = getNode(e.v);
+        if (!u || !v) continue;
+
+        const meta = ROAD_TYPES[e.roadType] || ROAD_TYPES.main;
+        const isHov = ui.hoverEdgeId === e.id;
+
+        ctx.strokeStyle = isHov ? '#ffffff' : meta.color;
+        ctx.lineWidth = isHov ? meta.width + 1.8 : meta.width;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(u.x, u.y);
+        ctx.lineTo(v.x, v.y);
+        ctx.stroke();
+
+        if (ui.showWeights) {
+          const mx = (u.x + v.x) / 2;
+          const my = (u.y + v.y) / 2;
+          const txt = `${e.timeMin.toFixed(1)}p`;
+          ctx.font = '600 9.5px monospace';
+          const tw = ctx.measureText(txt).width + 6;
+          ctx.fillStyle = 'rgba(7, 11, 20, 0.88)';
+          drawRoundRect(mx - tw / 2, my - 7, tw, 14, 3);
+          ctx.fill();
+          ctx.fillStyle = '#cbd5e1';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(txt, mx, my + 0.5);
+        }
+      }
+
+      // 4. Active Dispatch Routes (EN_ROUTE: solid cyan/blue) & RTB Routes (RETURNING_TO_BASE: dashed emerald #10b981)
+      for (const amb of state.fleet) {
+        if (amb.status === 'EN_ROUTE' && amb.path.length > 1) {
+          drawRoutePolyline(amb.path, '#06b6d4', false);
+        } else if (amb.status === 'RETURNING_TO_BASE' && amb.path.length > 1) {
+          drawRoutePolyline(amb.path, '#10b981', true);
+        }
+      }
+
+      // 4b. Inspected 2-Point A->B Shortest Path Highlight
+      if (ui.inspectedPath && ui.inspectedPath.nodeIds.length > 1) {
+        drawRoutePolyline(ui.inspectedPath.nodeIds, '#f59e0b', false);
+      }
+
+      // 4c. Multi-select Box Rectangle
+      if (ui.isBoxSelecting) {
+        const bx = Math.min(ui.boxStartWorld.x, ui.boxEndWorld.x);
+        const by = Math.min(ui.boxStartWorld.y, ui.boxEndWorld.y);
+        const bw = Math.abs(ui.boxEndWorld.x - ui.boxStartWorld.x);
+        const bh = Math.abs(ui.boxEndWorld.y - ui.boxStartWorld.y);
+        ctx.save();
+        ctx.fillStyle = 'rgba(59, 130, 246, 0.14)';
+        ctx.strokeStyle = '#60a5fa';
+        ctx.lineWidth = 1.5 / cam.zoom;
+        ctx.setLineDash([5 / cam.zoom, 4 / cam.zoom]);
+        ctx.fillRect(bx, by, bw, bh);
+        ctx.strokeRect(bx, by, bw, bh);
+        ctx.restore();
+      }
+
+      // 7. Accident Pulse Ring
+      // 7. Injured Points Pulse Rings
+      for (const inc of state.incidents) {
+        const n = getNode(inc.nodeId);
+        if (!n) continue;
+        const onScene = state.fleet.filter(v => v.targetIncidentId === inc.id && v.status === 'ON_SCENE').length;
+        const r = 13 + ((ui.animTime * 24) % 24);
+        const alpha = Math.max(0, 1 - (r - 13) / 24);
+        ctx.strokeStyle = onScene > 0 ? `rgba(16, 185, 129, ${alpha * 0.9})` : `rgba(239, 68, 68, ${alpha * 0.85})`;
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.arc(n.x, n.y, r, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      // 8. Vertices (Intersections / Stations / Injured Points)
+      const nowPerf = performance.now();
+      for (const n of state.nodes) {
+        const st = state.stations.find(s => s.nodeId === n.id);
+        const inc = state.incidents.find(item => item.nodeId === n.id);
+        const isChainOrigin = ui.edgeStartNodeId === n.id;
+        const isSelected = ui.selectedNodeIds.has(n.id);
+        const isPathA = ui.pathStartId === n.id;
+        const isPathB = ui.pathEndId === n.id;
+        const isHov = ui.hoverNodeId === n.id;
+
+        // Selection ring (Blue) or A->B Path Endpoint ring (Amber)
+        if (isSelected || isPathA || isPathB) {
+          ctx.save();
+          ctx.strokeStyle = (isPathA || isPathB) ? '#f59e0b' : '#3b82f6';
+          ctx.fillStyle = (isPathA || isPathB) ? 'rgba(245, 158, 11, 0.2)' : 'rgba(59, 130, 246, 0.22)';
+          ctx.lineWidth = 2.4;
+          ctx.beginPath();
+          ctx.arc(n.x, n.y, st ? 19 : 13.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // Yellow highlight glow on newly merged/split intersection vertices
+        if (n.glowUntil && n.glowUntil > nowPerf) {
+          const pulse = 13 + Math.sin(ui.animTime * 10) * 3;
+          ctx.save();
+          ctx.strokeStyle = '#facc15';
+          ctx.fillStyle = 'rgba(250, 204, 21, 0.22)';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.arc(n.x, n.y, pulse, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        if (isChainOrigin) {
+          ctx.strokeStyle = '#22d3ee';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.arc(n.x, n.y, st ? 18 : 13, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+
+        if (st) {
+          const idleCnt = state.fleet.filter(v => v.homeStationId === st.id && v.status === 'IDLE').length;
+          const sz = isHov ? 28 : 24;
+          ctx.fillStyle = '#064e3b';
+          ctx.strokeStyle = '#10b981';
+          ctx.lineWidth = 2.4;
+          drawRoundRect(n.x - sz / 2, n.y - sz / 2, sz, sz, 6);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = '#34d399';
+          ctx.fillRect(n.x - 2, n.y - 6, 4, 12);
+          ctx.fillRect(n.x - 6, n.y - 2, 12, 4);
+
+          const badge = `${st.id} [${idleCnt}/${st.totalVehicles}]`;
+          ctx.font = '700 9.5px monospace';
+          const bw = ctx.measureText(badge).width + 8;
+          ctx.fillStyle = '#10b981';
+          drawRoundRect(n.x - bw / 2, n.y - 26, bw, 14, 4);
+          ctx.fill();
+          ctx.fillStyle = '#022c22';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(badge, n.x, n.y - 19);
+        } else if (inc) {
+          const r = isHov ? 13 : 11.5;
+          ctx.fillStyle = '#991b1b';
+          ctx.strokeStyle = '#ef4444';
+          ctx.lineWidth = 2.4;
+          ctx.beginPath();
+          ctx.arc(n.x, n.y, r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = '#ffffff';
+          ctx.font = '800 11px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('!', n.x, n.y + 0.5);
+
+          const waitCnt = getIncidentWaitingCount(inc);
+          const remaining = Math.max(0, inc.totalVictims - inc.rescuedCount);
+          const badge = waitCnt > 0
+            ? `🩹 ${remaining}/${inc.totalVictims} người (Chờ ${waitCnt} xe)`
+            : `🩹 Đang cứu ${remaining}/${inc.totalVictims} người`;
+          ctx.font = '700 9.5px monospace';
+          const bw = ctx.measureText(badge).width + 8;
+          ctx.fillStyle = waitCnt > 0 ? '#d97706' : '#ef4444';
+          drawRoundRect(n.x - bw / 2, n.y - 26, bw, 14, 4);
+          ctx.fill();
+          ctx.fillStyle = '#ffffff';
+          ctx.fillText(badge, n.x, n.y - 19);
+        } else {
+          const r = isHov ? 8.5 : 6.8;
+          ctx.fillStyle = n.isSplit ? '#f59e0b' : '#1e293b';
+          ctx.strokeStyle = n.isSplit ? '#fef08a' : '#60a5fa';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(n.x, n.y, r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        }
+
+        if (ui.showLabels) {
+          ctx.font = '600 10.5px monospace';
+          ctx.fillStyle = '#e2e8f0';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'top';
+          ctx.fillText(n.label, n.x, n.y + (st ? 14 : 10));
+        }
+
+        // A / B Endpoint tag in findPath mode
+        if (isPathA || isPathB) {
+          const tag = isPathA ? 'ĐIỂM A' : 'ĐIỂM B';
+          ctx.font = '800 9px monospace';
+          const tw = ctx.measureText(tag).width + 8;
+          ctx.fillStyle = '#f59e0b';
+          drawRoundRect(n.x - tw / 2, n.y - (st ? 42 : 27), tw, 13, 3.5);
+          ctx.fill();
+          ctx.fillStyle = '#090e1a';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(tag, n.x, n.y - (st ? 35.5 : 20.5));
+        }
+      }
+
+      // 9. Interactive Ghost Previews (Add Node & Add Edge Rubber-Band)
+      if (ui.tool === 'addNode' && !ui.hoverNodeId) {
+        const gx = ui.snappedWorld.x;
+        const gy = ui.snappedWorld.y;
+        ctx.save();
+        ctx.strokeStyle = '#22d3ee';
+        ctx.fillStyle = 'rgba(34, 211, 238, 0.22)';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([4, 3]);
+        ctx.beginPath();
+        ctx.arc(gx, gy, 7.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        const coordTag = `(${gx}, ${gy})`;
+        ctx.font = '600 9.5px monospace';
+        const cw = ctx.measureText(coordTag).width + 8;
+        ctx.fillStyle = 'rgba(13, 20, 36, 0.92)';
+        drawRoundRect(gx - cw / 2, gy - 24, cw, 14, 4);
+        ctx.fill();
+        ctx.fillStyle = '#67e8f9';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(coordTag, gx, gy - 17);
+        ctx.restore();
+      }
+
+      if (ui.tool === 'addEdge' && ui.edgeStartNodeId) {
+        const startN = getNode(ui.edgeStartNodeId);
+        if (startN) {
+          const hovN = ui.hoverNodeId ? getNode(ui.hoverNodeId) : null;
+          const endPt = hovN ? { x: hovN.x, y: hovN.y } : ui.snappedWorld;
+          const meta = ROAD_TYPES[ui.roadType] || ROAD_TYPES.main;
+
+          ctx.save();
+          ctx.strokeStyle = meta.color;
+          ctx.lineWidth = meta.width;
+          ctx.setLineDash([7, 5]);
+          ctx.beginPath();
+          ctx.moveTo(startN.x, startN.y);
+          ctx.lineTo(endPt.x, endPt.y);
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          // Preview crossing intersections if planar split is active
+          const splitChk = $('chk-planar-split');
+          if (splitChk && splitChk.checked) {
+            const hits = findPreviewIntersections(startN, endPt, hovN ? hovN.id : null);
+            for (const h of hits) {
+              ctx.fillStyle = 'rgba(250, 204, 21, 0.35)';
+              ctx.strokeStyle = '#facc15';
+              ctx.lineWidth = 2;
+              ctx.beginPath();
+              ctx.arc(h.x, h.y, 7, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.stroke();
+            }
+          }
+
+          // Preview distance & travel time label
+          const metrics = calcEdgeMetrics(startN, endPt, ui.roadType);
+          const mx = (startN.x + endPt.x) / 2;
+          const my = (startN.y + endPt.y) / 2;
+          const label = `${metrics.distanceKm} km • ${metrics.timeMin}p`;
+          ctx.font = '700 10px monospace';
+          const lw = ctx.measureText(label).width + 10;
+          ctx.fillStyle = 'rgba(9, 14, 26, 0.94)';
+          drawRoundRect(mx - lw / 2, my - 9, lw, 18, 5);
+          ctx.fill();
+          ctx.fillStyle = '#a5f3fc';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(label, mx, my);
+          ctx.restore();
+        }
+      }
+
+      // 10. Ambulance Fleet Vehicles
+      const idlePerStation = {};
+      for (const amb of state.fleet) {
+        let vx = amb.pos.x;
+        let vy = amb.pos.y;
+
+        if (amb.status === 'IDLE') {
+          const cnt = idlePerStation[amb.homeStationId] || 0;
+          idlePerStation[amb.homeStationId] = cnt + 1;
+          vx += (cnt - 0.5) * 14;
+          vy += 17;
+        }
+
+        ctx.save();
+        if (amb.status === 'EN_ROUTE') {
+          const flash = Math.sin(ui.animTime * 18) > 0;
+          ctx.fillStyle = flash ? 'rgba(239, 68, 68, 0.32)' : 'rgba(6, 182, 212, 0.32)';
+          ctx.beginPath();
+          ctx.arc(vx, vy, 14, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        const bg = amb.status === 'IDLE'
+          ? '#059669'
+          : amb.status === 'EN_ROUTE'
+            ? '#0284c7'
+            : amb.status === 'ON_SCENE'
+              ? '#d97706'
+              : '#0d9488';
+
+        const tag = amb.status === 'RETURNING_TO_BASE'
+          ? `${amb.code}${amb.carryingPatient ? '👤' : ''} ↩ ${amb.targetStationId}`
+          : amb.code;
+
+        ctx.font = '800 9px monospace';
+        const tw = ctx.measureText(tag).width + 10;
+        ctx.fillStyle = bg;
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.4;
+        drawRoundRect(vx - tw / 2, vy - 8, tw, 16, 5);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(tag, vx, vy + 0.5);
+        ctx.restore();
+      }
+
+      ctx.restore();
+    }
+
+    let lastFrameTs = 0;
+
+    function animationLoop(ts) {
+      const dt = lastFrameTs ? Math.min(0.1, (ts - lastFrameTs) / 1000) : 0.016;
+      lastFrameTs = ts;
+
+      ui.animTime += dt;
+      ui.dashOffset = (ui.dashOffset + dt * 28) % 32;
+
+      const simStepMin = dt * state.simSpeed * 0.65;
+      let anyMoving = false;
+
+      for (const amb of state.fleet) {
+        if (amb.status === 'EN_ROUTE') {
+          anyMoving = true;
+          amb.legProgress += simStepMin / Math.max(0.1, amb.legTotalMin);
+          if (amb.legProgress >= 1) {
+            amb.legProgress = 1;
+            amb.status = 'ON_SCENE';
+            amb.carryingPatient = true; // Picked up 1 injured person
+            amb.onSceneElapsed = 0;
+            const dest = getNode(amb.sceneNodeId);
+            if (dest) amb.pos = { x: dest.x, y: dest.y };
+            appendEventLog(`🏥 ${amb.code} tiếp nhận 1 nạn nhân tại ${amb.sceneNodeId} — Bắt đầu sơ cứu`);
+            refreshAllUI();
+          } else {
+            amb.pos = interpolatePathPosition(amb.path, amb.legProgress);
+          }
+        } else if (amb.status === 'ON_SCENE') {
+          anyMoving = true;
+          amb.onSceneElapsed += dt * state.simSpeed;
+          const autoRtb = $('chk-auto-rtb')?.checked ?? true;
+          if (autoRtb && amb.onSceneElapsed >= ON_SCENE_DURATION_SEC) {
+            beginVehicleReturnToBase(amb, 'Hoàn tất sơ cứu');
+          }
+        } else if (amb.status === 'RETURNING_TO_BASE') {
+          anyMoving = true;
+          amb.legProgress += simStepMin / Math.max(0.1, amb.legTotalMin);
+          if (amb.legProgress >= 1) {
+            amb.legProgress = 1;
+            finishVehicleReturnToBase(amb);
+          } else {
+            amb.pos = interpolatePathPosition(amb.path, amb.legProgress);
+          }
+        }
+      }
+
+      if (anyMoving) {
+        state.simTimeMin += simStepMin;
+        updateTopKpis();
+        if (ui.rightOpen && ui.rightTab === 'fleet') renderFleetList();
+      }
+
+      renderCanvas();
+      requestAnimationFrame(animationLoop);
+    }
+
+    // ==================== 11. CANVAS POINTER & KEYBOARD EVENTS ====================
+
+    function hitTestVertex(wx, wy, radius) {
+      for (let i = state.nodes.length - 1; i >= 0; i--) {
+        if (dist2D(wx, wy, state.nodes[i].x, state.nodes[i].y) <= radius) {
+          return state.nodes[i];
+        }
+      }
+      return null;
+    }
+
+    function findNearestEdgeWithin(wx, wy, threshold) {
+      let best = null;
+      let minDist = threshold;
+      for (const e of state.edges) {
+        const u = getNode(e.u);
+        const v = getNode(e.v);
+        if (!u || !v) continue;
+        const proj = projectPointOnSegment(wx, wy, u.x, u.y, v.x, v.y);
+        if (proj.t > 0.04 && proj.t < 0.96 && proj.dist <= minDist) {
+          minDist = proj.dist;
+          best = { edge: e, proj };
+        }
+      }
+      return best;
+    }
+
+    if (canvas) {
+      canvas.addEventListener('contextmenu', (e) => {
+        e.preventDefault();
+        if (ui.edgeStartNodeId) {
+          ui.edgeStartNodeId = null;
+          showToast('Đã hủy chọn điểm đầu chuỗi nối đường.');
+        }
+      });
+
+      canvas.addEventListener('pointerdown', (e) => {
+        const rect = canvas.getBoundingClientRect();
+        const sx = e.clientX - rect.left;
+        const sy = e.clientY - rect.top;
+        const world = screenToWorld(sx, sy);
+
+        ui.isPointerDown = true;
+        ui.downScreen = { x: sx, y: sy };
+        ui.movedDist = 0;
+        ui.mouseWorld = world;
+        ui.snappedWorld = { x: snapCoord(world.x), y: snapCoord(world.y) };
+
+        if (e.button === 1 || ui.spaceHeld) {
+          ui.isPanning = true;
+          ui.panStart = { x: sx - cam.x, y: sy - cam.y };
+          return;
+        }
+
+        const hitV = hitTestVertex(world.x, world.y, 16 / cam.zoom);
+
+        if (ui.tool === 'select') {
+          if (hitV) {
+            if (e.shiftKey) {
+              if (ui.selectedNodeIds.has(hitV.id)) ui.selectedNodeIds.delete(hitV.id);
+              else ui.selectedNodeIds.add(hitV.id);
+            } else if (!ui.selectedNodeIds.has(hitV.id)) {
+              ui.selectedNodeIds.clear();
+              ui.selectedNodeIds.add(hitV.id);
+            }
+            ui.draggingNodeId = hitV.id;
+            ui.multiDragAnchorId = hitV.id;
+            ui.multiDragLastWorld = { x: ui.snappedWorld.x, y: ui.snappedWorld.y };
+            ui.dragUndoSaved = false;
+            syncSelectedNodeCard();
+          } else if (ui.bgImage.img && !ui.bgImage.locked) {
+            ui.isDraggingBgImage = true;
+            ui.bgDragStart = { x: world.x - ui.bgImage.x, y: world.y - ui.bgImage.y };
+          } else if (e.shiftKey) {
+            // Shift + Drag on empty space draws Multi-select Box
+            ui.isBoxSelecting = true;
+            ui.boxStartWorld = { ...world };
+            ui.boxEndWorld = { ...world };
+          } else {
+            ui.isPanning = true;
+            ui.panStart = { x: sx - cam.x, y: sy - cam.y };
+          }
+        }
+      });
+
+      canvas.addEventListener('pointermove', (e) => {
+        const rect = canvas.getBoundingClientRect();
+        const sx = e.clientX - rect.left;
+        const sy = e.clientY - rect.top;
+        const world = screenToWorld(sx, sy);
+
+        ui.mouseWorld = world;
+        ui.snappedWorld = { x: snapCoord(world.x), y: snapCoord(world.y) };
+        setText('hud-coords', `Tọa độ: (${ui.snappedWorld.x}, ${ui.snappedWorld.y})`);
+
+        if (ui.isPointerDown) {
+          ui.movedDist = dist2D(ui.downScreen.x, ui.downScreen.y, sx, sy);
+        }
+
+        if (ui.isBoxSelecting) {
+          ui.boxEndWorld = { ...world };
+          return;
+        }
+
+        if (ui.draggingNodeId && ui.movedDist > 5) {
+          if (!ui.dragUndoSaved) {
+            saveUndoSnapshot();
+            ui.dragUndoSaved = true;
+          }
+          if (ui.selectedNodeIds.size > 1 && ui.selectedNodeIds.has(ui.draggingNodeId)) {
+            const dx = ui.snappedWorld.x - ui.multiDragLastWorld.x;
+            const dy = ui.snappedWorld.y - ui.multiDragLastWorld.y;
+            if (dx !== 0 || dy !== 0) {
+              for (const nid of ui.selectedNodeIds) {
+                const node = getNode(nid);
+                if (node) {
+                  node.x += dx;
+                  node.y += dy;
+                }
+              }
+              ui.multiDragLastWorld = { x: ui.snappedWorld.x, y: ui.snappedWorld.y };
+              recalculateEdgeWeights();
+            }
+          } else {
+            const n = getNode(ui.draggingNodeId);
+            if (n) {
+              n.x = ui.snappedWorld.x;
+              n.y = ui.snappedWorld.y;
+              recalculateEdgeWeights();
+              syncSelectedNodeCard();
+            }
+          }
+          return;
+        }
+
+        if (ui.isDraggingBgImage && ui.movedDist > 4) {
+          ui.bgImage.x = Math.round(world.x - ui.bgDragStart.x);
+          ui.bgImage.y = Math.round(world.y - ui.bgDragStart.y);
+          canvas.style.cursor = 'move';
+          return;
+        }
+
+        if (ui.isPanning && ui.movedDist > 5) {
+          cam.x = sx - ui.panStart.x;
+          cam.y = sy - ui.panStart.y;
+          canvas.style.cursor = 'grabbing';
+          return;
+        }
+
+        const hv = hitTestVertex(world.x, world.y, 16 / cam.zoom);
+        ui.hoverNodeId = hv ? hv.id : null;
+        const he = !hv ? findNearestEdgeWithin(world.x, world.y, 8 / cam.zoom) : null;
+        ui.hoverEdgeId = he ? he.edge.id : null;
+
+        if (ui.spaceHeld) canvas.style.cursor = 'grab';
+        else if (hv || he) canvas.style.cursor = 'pointer';
+        else if (ui.tool === 'addNode') canvas.style.cursor = 'cell';
+        else if (ui.tool === 'select' && ui.bgImage.img && !ui.bgImage.locked) canvas.style.cursor = 'move';
+        else canvas.style.cursor = 'crosshair';
+      });
+
+      window.addEventListener('pointerup', (e) => {
+        if (!ui.isPointerDown) return;
+        const wasClick = ui.movedDist <= 5;
+        const world = ui.mouseWorld;
+        const snapped = ui.snappedWorld;
+
+        if (ui.isBoxSelecting) {
+          const minX = Math.min(ui.boxStartWorld.x, ui.boxEndWorld.x);
+          const maxX = Math.max(ui.boxStartWorld.x, ui.boxEndWorld.x);
+          const minY = Math.min(ui.boxStartWorld.y, ui.boxEndWorld.y);
+          const maxY = Math.max(ui.boxStartWorld.y, ui.boxEndWorld.y);
+          ui.selectedNodeIds.clear();
+          for (const n of state.nodes) {
+            if (n.x >= minX && n.x <= maxX && n.y >= minY && n.y <= maxY) {
+              ui.selectedNodeIds.add(n.id);
+            }
+          }
+          ui.isBoxSelecting = false;
+          ui.isPointerDown = false;
+          syncSelectedNodeCard();
+          if (ui.selectedNodeIds.size > 0) {
+            showToast(`Đã quét chọn ${ui.selectedNodeIds.size} điểm giao lộ!`, 'ok');
+          }
+          return;
+        }
+
+        ui.isPointerDown = false;
+        ui.isPanning = false;
+        ui.isDraggingBgImage = false;
+        ui.draggingNodeId = null;
+        canvas.style.cursor = 'default';
+
+        if (!wasClick) {
+          if (ui.dragUndoSaved) refreshAllUI();
+          return;
+        }
+
+        const rect = canvas.getBoundingClientRect();
+        if (e.clientX < rect.left || e.clientX > rect.right || e.clientY < rect.top || e.clientY > rect.bottom) {
+          return;
+        }
+
+        const hitV = hitTestVertex(world.x, world.y, 16 / cam.zoom);
+        const nearE = !hitV ? findNearestEdgeWithin(world.x, world.y, 10 / cam.zoom) : null;
+
+        if (ui.tool === 'select') {
+          if (!hitV) {
+            ui.selectedNodeIds.clear();
+            syncSelectedNodeCard();
+          }
+        } else if (ui.tool === 'addNode') {
+          if (hitV) {
+            showToast(`Vị trí này đã có đỉnh ${hitV.id}!`, 'warn');
+          } else if (nearE) {
+            // Auto-split edge into a T-junction when clicking within 10px of an edge
+            saveUndoSnapshot();
+            const splitNode = createNode(nearE.proj.x, nearE.proj.y, true);
+            splitEdgeAtVertex(nearE.edge.id, splitNode.id);
+            refreshAllUI();
+            appendEventLog(`📍 Tạo ngã ba ${splitNode.id} trên cạnh ${nearE.edge.u}—${nearE.edge.v}`);
+            showToast(`Đã tách cạnh ${nearE.edge.u}—${nearE.edge.v} tại đỉnh ${splitNode.id}!`, 'ok');
+          } else {
+            saveUndoSnapshot();
+            const created = createNode(snapped.x, snapped.y, false);
+            refreshAllUI();
+            appendEventLog(`📍 Tạo đỉnh ${created.id} tại (${created.x}, ${created.y})`);
+          }
+        } else if (ui.tool === 'addEdge') {
+          if (hitV) {
+            if (!ui.edgeStartNodeId) {
+              ui.edgeStartNodeId = hitV.id;
+              showToast(`Đỉnh đầu: ${hitV.id}. Click đỉnh tiếp theo để nối (ESC để hủy).`);
+            } else if (ui.edgeStartNodeId !== hitV.id) {
+              saveUndoSnapshot();
+              insertEdgePlanar(ui.edgeStartNodeId, hitV.id, ui.roadType);
+              const chainChk = $('chk-chain-mode');
+              ui.edgeStartNodeId = (chainChk && chainChk.checked) ? hitV.id : null;
+              refreshAllUI();
+            }
+          } else if (nearE && ui.edgeStartNodeId) {
+            // Connect to a new T-junction vertex on an existing edge
+            saveUndoSnapshot();
+            const splitNode = createNode(nearE.proj.x, nearE.proj.y, true);
+            splitEdgeAtVertex(nearE.edge.id, splitNode.id);
+            insertEdgePlanar(ui.edgeStartNodeId, splitNode.id, ui.roadType);
+            const chainChk = $('chk-chain-mode');
+            ui.edgeStartNodeId = (chainChk && chainChk.checked) ? splitNode.id : null;
+            refreshAllUI();
+          } else if (ui.edgeStartNodeId) {
+            ui.edgeStartNodeId = null;
+            showToast('Đã ngắt chuỗi nối đường.');
+          }
+        } else if (ui.tool === 'setStation') {
+          if (hitV) toggleStationAtVertex(hitV.id);
+          else showToast('Hãy click trực tiếp vào một đỉnh giao lộ để đặt/gỡ trạm!', 'warn');
+        } else if (ui.tool === 'setAccident') {
+          if (hitV) setAccidentAtVertex(hitV.id);
+          else showToast('Hãy click trực tiếp vào một đỉnh giao lộ để đặt điểm tai nạn!', 'warn');
+        } else if (ui.tool === 'findPath') {
+          if (hitV) handleFindPathVertexClick(hitV.id);
+          else showToast('Hãy click chọn 1 điểm giao lộ trên bản đồ!', 'warn');
+        } else if (ui.tool === 'delete') {
+          if (hitV) deleteVertex(hitV.id);
+          else if (nearE) deleteEdge(nearE.edge.id);
+        }
+      });
+
+      canvas.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        const rect = canvas.getBoundingClientRect();
+        const sx = e.clientX - rect.left;
+        const sy = e.clientY - rect.top;
+        zoomAtScreenPoint(e.deltaY < 0 ? 1.12 : 0.89, sx, sy);
+      }, { passive: false });
+    }
+
+    window.addEventListener('keydown', (e) => {
+      if (['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement?.tagName)) return;
+
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+        e.preventDefault();
+        undoGraph();
+        return;
+      }
+      if (e.code === 'Space') {
+        ui.spaceHeld = true;
+        return;
+      }
+      if (e.key === 'Escape') {
+        ui.edgeStartNodeId = null;
+        ui.selectedNodeIds.clear();
+        syncSelectedNodeCard();
+        if (ui.tool === 'setStation' || ui.tool === 'setAccident' || ui.tool === 'findPath') setTool('select');
+        return;
+      }
+
+      const key = e.key.toLowerCase();
+      if (key === 'v') setTool('select');
+      else if (key === 'n') setTool('addNode');
+      else if (key === 's') setTool('setStation');
+      else if (key === 'a') setTool('setAccident');
+      else if (key === 'p') setTool('findPath');
+      else if (key === 'e') setTool('addEdge');
+      else if (key === 'x' || e.key === 'Delete') {
+        if (ui.selectedNodeIds.size > 0) deleteSelectedVertices();
+        else setTool('delete');
+      }
+    });
+
+    window.addEventListener('keyup', (e) => {
+      if (e.code === 'Space') ui.spaceHeld = false;
+    });
+
+    function deleteVertex(nodeId) {
+      const node = getNode(nodeId);
+      if (!node) return;
+      saveUndoSnapshot();
+      state.nodes = state.nodes.filter(n => n.id !== nodeId);
+      state.edges = state.edges.filter(e => e.u !== nodeId && e.v !== nodeId);
+      state.stations = state.stations.filter(s => s.nodeId !== nodeId);
+      state.incidents = state.incidents.filter(inc => inc.nodeId !== nodeId);
+      ui.selectedNodeIds.delete(nodeId);
+      syncSelectedNodeCard();
+      rebuildFleetFromStations();
+      refreshAllUI();
+      appendEventLog(`🗑️ Xóa đỉnh ${nodeId} và các cạnh liên thuộc`);
+      showToast(`Đã xóa điểm ${nodeId}!`, 'ok');
+    }
+
+    function deleteEdge(edgeId) {
+      const idx = state.edges.findIndex(e => e.id === edgeId);
+      if (idx === -1) return;
+      saveUndoSnapshot();
+      const [removed] = state.edges.splice(idx, 1);
+      refreshAllUI();
+      appendEventLog(`🗑️ Xóa cạnh ${removed.u}—${removed.v}`);
+      showToast(`Đã xóa đoạn đường ${removed.u}—${removed.v}!`, 'ok');
+    }
+
+    // ==================== 12. UI SYNC, POINT SELECTION CARDS & LOGS ====================
+
+    function createNodeFromInputs() {
+      const ix = $('new-node-x');
+      const iy = $('new-node-y');
+      const x = ix ? Number(ix.value) : 500;
+      const y = iy ? Number(iy.value) : 350;
+      if (Number.isNaN(x) || Number.isNaN(y)) return;
+      saveUndoSnapshot();
+      const created = createNode(x, y, false);
+      refreshAllUI();
+      appendEventLog(`⌨️ Tạo điểm ${created.id} theo tọa độ (${created.x}, ${created.y})`);
+      showToast(`Đã tạo điểm ${created.id} tại (${created.x}, ${created.y})!`, 'ok');
+    }
+
+    function syncSelectedNodeCard() {
+      const card = $('selected-node-card');
+      const singleBox = $('sel-single-coords');
+      if (!card) return;
+
+      // Remove stale IDs
+      for (const id of [...ui.selectedNodeIds]) {
+        if (!getNode(id)) ui.selectedNodeIds.delete(id);
+      }
+
+      if (ui.selectedNodeIds.size === 0) {
+        card.classList.add('hidden');
+        return;
+      }
+
+      card.classList.remove('hidden');
+      if (ui.selectedNodeIds.size === 1) {
+        const onlyId = [...ui.selectedNodeIds][0];
+        const node = getNode(onlyId);
+        if (!node) return;
+        const deg = state.edges.filter(e => e.u === node.id || e.v === node.id).length;
+        setText('sel-node-title', `📍 ${node.id}`);
+        setText('sel-node-deg', `deg=${deg}`);
+        if (singleBox) singleBox.style.display = 'inline-flex';
+        const ex = $('sel-edit-x');
+        const ey = $('sel-edit-y');
+        if (ex) ex.value = node.x;
+        if (ey) ey.value = node.y;
+      } else {
+        setText('sel-node-title', `📦 Đang chọn ${ui.selectedNodeIds.size} điểm`);
+        if (singleBox) singleBox.style.display = 'none';
+      }
+    }
+
+    function applySelectedNodeCoords() {
+      if (ui.selectedNodeIds.size !== 1) return;
+      const onlyId = [...ui.selectedNodeIds][0];
+      const node = getNode(onlyId);
+      if (!node) return;
+      const nx = Number($('sel-edit-x')?.value);
+      const ny = Number($('sel-edit-y')?.value);
+      if (Number.isNaN(nx) || Number.isNaN(ny)) return;
+      saveUndoSnapshot();
+      node.x = Math.round(nx);
+      node.y = Math.round(ny);
+      recalculateEdgeWeights();
+      refreshAllUI();
+      showToast(`Đã cập nhật tọa độ ${node.id} → (${node.x}, ${node.y})`, 'ok');
+    }
+
+    function quickToggleStationOnSelected() {
+      if (ui.selectedNodeIds.size !== 1) return;
+      const onlyId = [...ui.selectedNodeIds][0];
+      toggleStationAtVertex(onlyId);
+    }
+
+    function quickSetAccidentOnSelected() {
+      if (ui.selectedNodeIds.size !== 1) return;
+      const onlyId = [...ui.selectedNodeIds][0];
+      setAccidentAtVertex(onlyId);
+    }
+
+    function quickStartEdgeFromSelected() {
+      if (ui.selectedNodeIds.size !== 1) return;
+      const onlyId = [...ui.selectedNodeIds][0];
+      setTool('addEdge');
+      ui.edgeStartNodeId = onlyId;
+      showToast(`Đỉnh đầu: ${onlyId}. Click đỉnh tiếp theo để nối đường!`);
+    }
+
+    function deleteSelectedVertices() {
+      if (ui.selectedNodeIds.size === 0) return;
+      saveUndoSnapshot();
+      const ids = [...ui.selectedNodeIds];
+      state.nodes = state.nodes.filter(n => !ui.selectedNodeIds.has(n.id));
+      state.edges = state.edges.filter(e => !ui.selectedNodeIds.has(e.u) && !ui.selectedNodeIds.has(e.v));
+      state.stations = state.stations.filter(s => !ui.selectedNodeIds.has(s.nodeId));
+      state.incidents = state.incidents.filter(inc => !ui.selectedNodeIds.has(inc.nodeId));
+      ui.selectedNodeIds.clear();
+      syncSelectedNodeCard();
+      rebuildFleetFromStations();
+      refreshAllUI();
+      appendEventLog(`🗑️ Xóa ${ids.length} điểm [${ids.join(', ')}]`);
+      showToast(`Đã xóa ${ids.length} điểm đã chọn!`, 'ok');
+    }
+
+    function clearVertexSelection() {
+      ui.selectedNodeIds.clear();
+      syncSelectedNodeCard();
+    }
+
+    function handleFindPathVertexClick(nodeId) {
+      if (!ui.pathStartId || (ui.pathStartId && ui.pathEndId)) {
+        ui.pathStartId = nodeId;
+        ui.pathEndId = null;
+        ui.inspectedPath = null;
+        setText('fp-status-text', `A = ${nodeId} → Chọn điểm đích B...`);
+        showToast(`Đã chọn điểm đầu A = ${nodeId}. Hãy chọn điểm đích B!`);
+      } else if (ui.pathStartId === nodeId) {
+        showToast('Điểm B phải khác điểm A!', 'warn');
+      } else {
+        ui.pathEndId = nodeId;
+        const sp = shortestPathDijkstra(ui.pathStartId, ui.pathEndId);
+        if (!sp) {
+          ui.inspectedPath = null;
+          setText('fp-status-text', `Không có đường nối ${ui.pathStartId} → ${ui.pathEndId}`);
+          showToast(`Không tồn tại đường đi từ ${ui.pathStartId} đến ${ui.pathEndId}!`, 'warn');
+        } else {
+          ui.inspectedPath = sp;
+          setText('fp-status-text', `${sp.nodeIds.join(' → ')} (${sp.distanceKm} km • ${sp.durationMin}p)`);
+          appendEventLog(`🧭 Dijkstra(${ui.pathStartId}→${ui.pathEndId}): ${sp.nodeIds.join('→')} (${sp.durationMin}p)`);
+          showToast(`Tìm thấy đường ngắn nhất: ${sp.durationMin} phút (${sp.distanceKm} km)`, 'ok');
+        }
+      }
+    }
+
+    function resetFindPathSelection() {
+      ui.pathStartId = null;
+      ui.pathEndId = null;
+      ui.inspectedPath = null;
+      setText('fp-status-text', 'Chọn điểm đầu A trên bản đồ...');
+    }
+
+    function setTool(toolName) {
+      ui.tool = toolName;
+      ui.edgeStartNodeId = null;
+
+      const hints = {
+        select: 'Chế độ: Chọn / Di chuyển (V) — Bấm chọn điểm, Shift+kéo để quét nhiều điểm',
+        addNode: 'Chế độ: Thêm điểm (N) — Click đặt điểm mới (gần cạnh ≤ 10px tự tách ngã ba)',
+        setStation: 'Chế độ: Chọn điểm Trạm (S) — Click lên 1 điểm để đặt hoặc gỡ Trạm cứu thương',
+        setAccident: 'Chế độ: Chọn điểm bị thương (A) — Click lên đỉnh để thêm/tăng người bị thương',
+        findPath: 'Chế độ: Chọn 2 điểm A→B (P) — Chọn lần lượt điểm A và B để tìm đường Dijkstra',
+        addEdge: 'Chế độ: Nối đường (E) — Click điểm đầu và điểm cuối để nối (ESC hủy)',
+        delete: 'Chế độ: Xóa (X) — Click lên điểm hoặc cạnh để xóa'
+      };
+      setText('hud-hint', hints[toolName] || '');
+
+      document.querySelectorAll('.tool-btn[data-tool]').forEach(btn => {
+        btn.classList.remove('active', 'active-emerald', 'active-red', 'active-amber');
+        if (btn.dataset.tool === toolName) {
+          if (toolName === 'setStation') btn.classList.add('active-emerald');
+          else if (toolName === 'setAccident') btn.classList.add('active-red');
+          else if (toolName === 'findPath') btn.classList.add('active-amber');
+          else btn.classList.add('active');
+        }
+      });
+
+      const addCoordGroup = $('ctx-add-coord-group');
+      if (addCoordGroup) addCoordGroup.classList.toggle('hidden', toolName !== 'addNode');
+
+      const fpCard = $('find-path-card');
+      if (fpCard) fpCard.classList.toggle('hidden', toolName !== 'findPath');
+      if (toolName !== 'findPath') {
+        ui.pathStartId = null;
+        ui.pathEndId = null;
+        ui.inspectedPath = null;
+      }
+
+      const stBtn = $('btn-manual-station');
+      if (stBtn) stBtn.classList.toggle('active', toolName === 'setStation');
+
+      const accBtn = $('btn-pick-accident');
+      if (accBtn) accBtn.classList.toggle('active', toolName === 'setAccident');
+    }
+
+    function setRoadType(rt) {
+      ui.roadType = rt;
+      ['highway', 'main', 'local'].forEach(k => {
+        const el = $(`rt-${k}`);
+        if (el) el.classList.toggle('active', k === rt);
+      });
+    }
+
+    function toggleLayer(layer) {
+      if (layer === 'grid') ui.showGrid = !ui.showGrid;
+      if (layer === 'labels') ui.showLabels = !ui.showLabels;
+      if (layer === 'weights') ui.showWeights = !ui.showWeights;
+
+      const on = (layer === 'grid' && ui.showGrid) ||
+                 (layer === 'labels' && ui.showLabels) ||
+                 (layer === 'weights' && ui.showWeights);
+      const btn = $(`btn-layer-${layer}`);
+      if (btn) btn.classList.toggle('on', on);
+    }
+
+    function setSimSpeed(spd) {
+      state.simSpeed = spd;
+      [1, 2, 5].forEach(s => {
+        const btn = $(`spd-${s}`);
+        if (btn) btn.classList.toggle('active', s === spd);
+      });
+    }
+
+    function updateTopKpis() {
+      setText('kpi-v', state.nodes.length);
+      setText('kpi-e', state.edges.length);
+      setText('kpi-st', state.stations.length);
+
+      const total = state.fleet.length;
+      const idle = state.fleet.filter(v => v.status === 'IDLE').length;
+      const active = state.fleet.filter(v => v.status === 'EN_ROUTE' || v.status === 'ON_SCENE').length;
+      const rtb = state.fleet.filter(v => v.status === 'RETURNING_TO_BASE').length;
+
+      setText('kpi-total', total);
+      setText('kpi-idle', idle);
+      setText('kpi-active', active);
+      setText('kpi-rtb', rtb);
+
+      const shortageBadge = $('kpi-shortage-badge');
+      if (shortageBadge) {
+        const waitingTotal = state.incidents.reduce((sum, inc) => sum + getIncidentWaitingCount(inc), 0);
+        if (waitingTotal > 0) {
+          shortageBadge.classList.remove('hidden');
+          setText('kpi-shortage-val', waitingTotal);
+        } else {
+          shortageBadge.classList.add('hidden');
+        }
+      }
+
+      const mins = Math.floor(state.simTimeMin);
+      const secs = Math.floor((state.simTimeMin - mins) * 60);
+      setText('sim-clock', `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`);
+    }
+
+    function refreshAllUI() {
+      updateTopKpis();
+
+      // Station list
+      const stList = $('station-list');
+      if (stList) {
+        if (state.stations.length === 0) {
+          stList.innerHTML = `<div style="font-size:10.5px; color:var(--text-dim); text-align:center; padding:4px;">Chưa có trạm cứu thương.</div>`;
+        } else {
+          stList.innerHTML = state.stations.map(st => {
+            const idle = state.fleet.filter(v => v.homeStationId === st.id && v.status === 'IDLE').length;
+            return `
+              <div class="list-item">
+                <div>
+                  <b class="text-emerald">${st.id}</b>
+                  <span style="color:var(--text-muted);">(${st.nodeId})</span>
+                  <span style="font-family:var(--font-mono); color:var(--text-dim); margin-left:4px;">${idle}/${st.totalVehicles} xe</span>
+                </div>
+                <div style="display:flex; align-items:center; gap:3px;">
+                  <button class="stepper-btn" onclick="changeStationVehicleCount('${st.id}', -1)">-</button>
+                  <b style="font-family:var(--font-mono); width:14px; text-align:center;">${st.totalVehicles}</b>
+                  <button class="stepper-btn" onclick="changeStationVehicleCount('${st.id}', 1)">+</button>
+                </div>
+              </div>
+            `;
+          }).join('');
+        }
+      }
+
+      // Injured Points (Incidents) list
+      const incList = $('incident-list');
+      if (incList) {
+        if (state.incidents.length === 0) {
+          incList.innerHTML = `<div style="font-size:10.5px; color:var(--text-dim); text-align:center; padding:4px;">Chưa có điểm bị thương.</div>`;
+        } else {
+          incList.innerHTML = state.incidents.map(inc => {
+            const waitCnt = getIncidentWaitingCount(inc);
+            const activeCnt = getIncidentActiveCount(inc.id) + getIncidentInTransitToBaseCount(inc.id);
+            return `
+              <div class="list-item" style="flex-direction:column; align-items:stretch; gap:4px;">
+                <div class="row-between">
+                  <div>
+                    <b class="text-red">🩹 ${inc.nodeId}</b>
+                    <span style="font-family:var(--font-mono); color:var(--text-muted); margin-left:4px;">Cứu: ${inc.rescuedCount}/${inc.totalVictims}</span>
+                  </div>
+                  <div style="display:flex; align-items:center; gap:3px;">
+                    <button class="stepper-btn" onclick="changeIncidentVictims('${inc.id}', -1)">-</button>
+                    <b style="font-family:var(--font-mono); width:18px; text-align:center; color:#fca5a5;">${inc.totalVictims}</b>
+                    <button class="stepper-btn" onclick="changeIncidentVictims('${inc.id}', 1)">+</button>
+                    <button class="stepper-btn" style="color:#f87171; margin-left:2px;" onclick="removeIncident('${inc.id}')">✕</button>
+                  </div>
+                </div>
+                <div style="font-family:var(--font-mono); font-size:9.5px; color:${waitCnt > 0 ? '#fbbf24' : '#34d399'};">
+                  ${waitCnt > 0 ? `⏳ Đang chờ xe đợt sau: ${waitCnt} người (Đang đón/chở: ${activeCnt})` : `✓ Đã phân xe đủ (${activeCnt} xe đang xử lý)`}
+                </div>
+              </div>
+            `;
+          }).join('');
+        }
+      }
+
+      if (ui.rightOpen) refreshRightDrawer();
+    }
+
+    function switchRightTab(tab) {
+      ui.rightTab = tab;
+      ['fleet', 'graph', 'json'].forEach(t => {
+        const pane = $(`tab-pane-${t}`);
+        const btn = $(`tab-btn-${t}`);
+        if (pane) pane.classList.toggle('hidden', t !== tab);
+        if (btn) btn.classList.toggle('active', t === tab);
+      });
+      refreshRightDrawer();
+    }
+
+    function refreshRightDrawer() {
+      if (ui.rightTab === 'fleet') renderFleetList();
+      else if (ui.rightTab === 'graph') renderGraphTheory();
+      else if (ui.rightTab === 'json') renderJsonTab();
+    }
+
+    function renderFleetList() {
+      const box = $('fleet-list');
+      if (!box) return;
+      if (state.fleet.length === 0) {
+        box.innerHTML = `<div style="font-size:11px; color:var(--text-dim); text-align:center; padding:10px;">Chưa có xe cứu thương.</div>`;
+        return;
+      }
+
+      box.innerHTML = state.fleet.map(amb => {
+        let badge = '';
+        let detail = '';
+        let pct = 0;
+        let barColor = '#10b981';
+        let canRecall = false;
+
+        if (amb.status === 'IDLE') {
+          badge = `<span class="text-emerald">● Sẵn sàng</span>`;
+          detail = `Đỗ tại ${amb.homeStationId} (${amb.currentNodeId})`;
+          pct = 100;
+        } else if (amb.status === 'EN_ROUTE') {
+          badge = `<span class="text-cyan">🚨 Xuất kích</span>`;
+          const eta = (amb.legTotalMin * (1 - amb.legProgress)).toFixed(1);
+          detail = `${amb.homeStationId} → ${amb.sceneNodeId} • Còn ${eta}p`;
+          pct = Math.round(amb.legProgress * 100);
+          barColor = '#06b6d4';
+          canRecall = true;
+        } else if (amb.status === 'ON_SCENE') {
+          badge = `<span class="text-amber">🏥 Sơ cứu</span>`;
+          detail = `Đang sơ cứu tại ${amb.sceneNodeId}`;
+          pct = Math.round((amb.onSceneElapsed / ON_SCENE_DURATION_SEC) * 100);
+          barColor = '#f59e0b';
+          canRecall = true;
+        } else if (amb.status === 'RETURNING_TO_BASE') {
+          badge = `<span style="color:#5eead4;">↩ ${amb.carryingPatient ? 'Chở nạn nhân về trạm' : 'Về trạm'}</span>`;
+          const eta = (amb.legTotalMin * (1 - amb.legProgress)).toFixed(1);
+          detail = `Hồi trạm ${amb.targetStationId} • Còn ${eta}p`;
+          pct = Math.round(amb.legProgress * 100);
+          barColor = '#10b981';
+        }
+
+        return `
+          <div style="background:var(--bg-input); border:1px solid var(--border-subtle); border-radius:8px; padding:7px; font-family:var(--font-mono); font-size:10px; display:flex; flex-direction:column; gap:4px;">
+            <div class="row-between">
+              <b style="color:#fff; font-size:11px;">${amb.code}</b>
+              ${badge}
+            </div>
+            <div style="color:var(--text-muted);">${detail}</div>
+            <div style="display:flex; align-items:center; gap:6px;">
+              <div class="progress-track">
+                <div class="progress-fill" style="width:${pct}%; background:${barColor};"></div>
+              </div>
+              <span style="width:28px; text-align:right; color:var(--text-muted);">${pct}%</span>
+              ${canRecall ? `<button style="padding:2px 6px; font-size:9.5px; background:rgba(16,185,129,0.2); border-color:#10b981; color:#6ee7b7; font-weight:700;" onclick="recallSingleVehicle('${amb.id}')">↩ Về trạm</button>` : ''}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function countComponents() {
+      const vis = new Set();
+      const adj = buildAdjacency();
+      let c = 0;
+      for (const n of state.nodes) {
+        if (vis.has(n.id)) continue;
+        c++;
+        const q = [n.id];
+        vis.add(n.id);
+        while (q.length) {
+          const u = q.shift();
+          for (const nb of adj[u]) {
+            if (!vis.has(nb.to)) {
+              vis.add(nb.to);
+              q.push(nb.to);
+            }
+          }
+        }
+      }
+      return Math.max(1, c);
+    }
+
+    function countGeometricCrossings() {
+      let count = 0;
+      for (let i = 0; i < state.edges.length; i++) {
+        for (let j = i + 1; j < state.edges.length; j++) {
+          const e1 = state.edges[i], e2 = state.edges[j];
+          if (e1.u === e2.u || e1.u === e2.v || e1.v === e2.u || e1.v === e2.v) continue;
+          const A = getNode(e1.u), B = getNode(e1.v);
+          const C = getNode(e2.u), D = getNode(e2.v);
+          if (A && B && C && D && segmentIntersection(A, B, C, D)) count++;
+        }
+      }
+      return count;
+    }
+
+    function renderGraphTheory() {
+      const V = state.nodes.length;
+      const E = state.edges.length;
+      const C = countComponents();
+      const F = Math.max(1, E - V + C + 1);
+      const crossings = countGeometricCrossings();
+      const maxPlanar = V >= 3 ? 3 * V - 6 : E;
+
+      const planarEl = $('gt-planar');
+      if (planarEl) {
+        planarEl.textContent = crossings === 0 ? '✓ Phẳng (0 cắt)' : `⚠ ${crossings} điểm cắt`;
+        planarEl.style.color = crossings === 0 ? '#34d399' : '#fbbf24';
+      }
+      setText('gt-faces', `F = ${F}`);
+      setText('gt-ve', `${V} / ${E}`);
+      setText('gt-comp', `C = ${C}`);
+
+      const formulaEl = $('gt-euler-formula');
+      if (formulaEl) {
+        formulaEl.innerHTML = `
+          • Công thức Euler: <b>F = E - V + C + 1</b> = ${E} - ${V} + ${C} + 1 = <b>${F}</b><br/>
+          • Điều kiện phẳng: <b>E ≤ 3V - 6</b> (${E} ≤ ${maxPlanar}) → ${E <= maxPlanar ? '<span class="text-emerald">Thỏa mãn</span>' : '<span class="text-red">Vượt ngưỡng</span>'}
+        `;
+      }
+
+      const adjEl = $('gt-adj-list');
+      if (adjEl) {
+        const adj = buildAdjacency();
+        adjEl.innerHTML = state.nodes.map(n => {
+          const items = (adj[n.id] || []).map(nb =>
+            `<span style="display:inline-block; padding:1px 5px; margin:1px; border-radius:4px; background:#1e293b; color:#93c5fd;">${nb.to}(${nb.edge.timeMin}p)</span>`
+          ).join('') || '<span style="color:var(--text-dim);">Cô lập</span>';
+          return `<div style="background:var(--bg-input); border:1px solid var(--border-subtle); border-radius:6px; padding:4px 6px;"><b class="text-emerald">${n.label}:</b> ${items}</div>`;
+        }).join('');
+      }
+    }
+
+    function renderJsonTab() {
+      const out = $('json-output');
+      if (!out) return;
+      const payload = {
+        vehicleCapacity: VEHICLE_CAPACITY,
+        graph: {
+          vertices: state.nodes.map(({ id, x, y, isSplit }) => ({ id, x, y, isSplit })),
+          edges: state.edges
+        },
+        stations: state.stations,
+        incidents: state.incidents.map(inc => ({
+          ...inc,
+          waitingVictims: getIncidentWaitingCount(inc)
+        })),
+        fleet: state.fleet.map(({ id, code, homeStationId, targetStationId, status, carryingPatient, targetIncidentId, legTotalMin }) => ({
+          id, code, homeStationId, targetStationId, status, carryingPatient, targetIncidentId, legTotalMin
+        }))
+      };
+      out.textContent = JSON.stringify(payload, null, 2);
+    }
+
+    function copyJsonState() {
+      const out = $('json-output');
+      if (!out) return;
+      const ta = document.createElement('textarea');
+      ta.value = out.textContent;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+      showToast('Đã sao chép dữ liệu JSON vào clipboard!', 'ok');
+    }
+
+    function appendEventLog(text) {
+      const box = $('event-log');
+      if (!box) return;
+      const now = new Date();
+      const ts = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`;
+      const div = document.createElement('div');
+      div.style.borderLeft = '2px solid #06b6d4';
+      div.style.paddingLeft = '6px';
+      div.style.color = '#cbd5e1';
+      div.innerHTML = `<span style="color:#64748b;">[${ts}]</span> ${text}`;
+      box.prepend(div);
+    }
+
+    function clearEventLog() {
+      const box = $('event-log');
+      if (box) box.innerHTML = '';
+    }
+
+    function showToast(msg, type = 'info') {
+      const stack = $('toastStack');
+      if (!stack) return;
+      const div = document.createElement('div');
+      div.className = `toast-msg ${type}`;
+      div.textContent = msg;
+      stack.appendChild(div);
+      setTimeout(() => {
+        div.style.opacity = '0';
+        setTimeout(() => div.remove(), 250);
+      }, 2800);
+    }
+
+    // ==================== 13. INITIALIZATION ====================
+
+    window.addEventListener('DOMContentLoaded', () => {
+      resizeCanvasToStage();
+      syncSidebarLayout();
+      loadSampleMap();
+      requestAnimationFrame(animationLoop);
+    });
+  </script>
+</body>
+</html>
